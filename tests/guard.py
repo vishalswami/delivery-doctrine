@@ -234,8 +234,13 @@ SWITCHED = [
 ]
 
 
-def hook_decision(command, switches=None):
-    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}})
+def hook_decision(command, switches=None, background=False, agent=None):
+    payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+    if background:
+        payload["tool_input"]["run_in_background"] = True
+    if agent:
+        payload.update({"agent_id": "a0123456789abcdef", "agent_type": agent})
+    payload = json.dumps(payload)
     env = {k: v for k, v in os.environ.items() if not k.startswith("DOCTRINE_")}
     env.update(switches or {})
     out = subprocess.run(["bash", HOOK], input=payload, capture_output=True, text=True, timeout=20, env=env).stdout
@@ -293,6 +298,20 @@ def bash_runs_destructive(command, path, scratch):
         proc.wait()
     return any(destructive(line) for line in open(log).read().splitlines() if line.strip())
 
+POLL = "until gh run view 42 --json status | grep -q completed; do sleep 60; done"
+CONTEXT = [
+    (False, None, POLL, "deny"),
+    (True, None, POLL, "allow"),
+    (True, None, "while true; do sleep 5; done", "allow"),
+    (True, None, "for i in $(seq 1 30); do gh pr view 7 --json state | grep -q MERGED && break; sleep 60; done", "allow"),
+    (False, None, "for i in $(seq 1 30); do gh pr view 7 --json state | grep -q MERGED && break; sleep 60; done", "deny"),
+    (True, "general-purpose", POLL, "deny"),
+    (False, "delivery-doctrine:implementer", POLL, "deny"),
+    (True, None, "until false; do sleep 60; done; rm -rf /", "deny"),
+    (True, None, "go test ./...", "deny"),
+    (False, "general-purpose", "go test ./internal/foo", "allow"),
+]
+
 
 def main():
     failures = []
@@ -317,9 +336,13 @@ def main():
         got = hook_decision(command, switches)
         if got != want:
             failures.append(f"switch {switches}: hook said {got}, expected {want}: {command!r}")
+    for background, agent, command, want in CONTEXT:
+        got = hook_decision(command, background=background, agent=agent)
+        if got != want:
+            failures.append(f"background={background} agent={agent}: hook said {got}, expected {want}: {command!r}")
     for failure in failures:
         print(failure)
-    print(f"{len(expectations) + len(SWITCHED)} cases, {len(failures)} failures")
+    print(f"{len(expectations) + len(SWITCHED) + len(CONTEXT)} cases, {len(failures)} failures")
     sys.exit(1 if failures else 0)
 
 

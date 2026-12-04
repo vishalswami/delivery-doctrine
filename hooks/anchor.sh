@@ -11,7 +11,8 @@ import json, os
 ANCHOR = """Delivery doctrine, restated because this session is long:
 - Gear named first (full or low). Stop at every gate; only an explicit yes moves past it.
 - Load the skill a step names before acting on it; a bug or failing test → systematic-debugging first.
-- Full gear: building goes to implementer subagents with `model` set; the lead orchestrates and never patches a dispatched slice itself.
+- Every Agent call sets `model` from its task kind (the doctrine's table, as the profile remaps it), research included. Research past about three reads goes to one subagent that returns the conclusion with file:line references.
+- Full gear: building goes to implementer subagents; the lead orchestrates and never patches a dispatched slice itself.
 - Local checks scoped to what changed; full suites are CI's. No claim of done without fresh output.
 - After a long run, the ledger, the spec files and `git log` are the truth, not memory."""
 

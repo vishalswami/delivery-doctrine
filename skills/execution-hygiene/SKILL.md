@@ -27,11 +27,17 @@ CI's, on every push.
   finds every call site.
 - **Start the application only when wiring changed** (entry point, registration,
   configuration), not for every slice.
-- **Run scoped checks in the foreground and wait.** A scoped run is short. No background
-  runs polled with sleep loops (the guard hook denies `while`/`until` … `sleep`), and
-  no re-running the whole suite after every edit. The rare run that must be long is
-  launched once, in the background, and waited for through the harness's completion
-  notice, never a poll.
+- **Run scoped checks in the foreground and wait.** A scoped run is short. No re-running
+  the whole suite after every edit. The rare local run that must be long is launched once,
+  in the background, and waited for through the harness's completion notice, never a poll.
+- **Wait on remote work from the lead, in the background.** A CI run, a remote job or a
+  merge sends no completion notice. The lead waits with one background command
+  (`run_in_background`) with a maximum wait, such as
+  `for i in $(seq 1 30); do <status is final> && break; sleep 60; done`; its exit wakes
+  the session and costs nothing meanwhile. Never a check per
+  model turn. The guard denies a sleep loop in the foreground, and in a subagent at all: a
+  subagent that waits keeps the lead waiting on it, so it reports what it started (run id,
+  link) and returns.
 - **On any hang, take a thread dump immediately** instead of waiting out the timeout — it
   names the cause in seconds. The command is stack-specific; see the language profile.
 - **Kill only the PID you own.** Never kill a shared tool, or a port you aren't tracking —

@@ -12,8 +12,20 @@ allowed-tools: Bash(build-scratch *) Bash(review-package *)
 The lead (the main session) runs the loop; implementers and critics are its workers. The lead
 dispatches, keeps the ledger, packages reviews and rules on conflicts. It does not write a
 dispatched slice's code: a lead fix skips review and fills the context the loop runs on.
-No planned stop inside a wave; a question only the user can answer still goes to the user.
-The wave gate waits only on the user.
+No planned stop inside a wave. The wave gate waits only on the user.
+
+## Questions for the user
+A question asked while other work runs gets buried under the next notifications. So:
+- **Before a wave starts**, a question that blocks it is asked at once: nothing else runs.
+- **Inside a wave**, a slice that needs an answer only the user can give is parked: a ledger
+  line `S3 question:` and its agent id, to resume it later. The other slices go on.
+- The lead asks only when nothing is running: no implementer, critic or research subagent
+  out, no background wait. Then it asks every held question in one message, each readable
+  alone: what came up and where (slice, file), the options, its recommendation and the cost
+  if wrong. Each answer resumes its parked agent (SendMessage). When the rest of the wave is
+  at PR, that message is the wave gate summary (step 10).
+- What the lead can rule on itself is a ruling (a ledger line), not a question: it goes to
+  the wave gate summary.
 
 ## Commit modes (picked with the gear at Gate 0)
 - **Solo** (take-homes, demos, spikes; the default with no shared repo): local `git init`, no
@@ -37,6 +49,7 @@ by the lead alongside the action it records, never in a later turn.
 S3 dispatched: BASE 1a2b3c4, opus, agent <id>
 S3 DONE: <worktree>, <branch>, 1a2b3c4..5d6e7f8 · S3 review 1: With fixes, open: <one-liners>
 S3 PR: <url> · S3 minor: <one-liner> · S3 ruling: <decision> — <why> — <cost if wrong>
+S3 question: <question> — <options> — <recommendation> — agent <id>
 wave 1 merged: <PRs>
 ```
 Once context is compacted, the ledger and `git log` outrank recollection: a slice with a DONE
@@ -53,8 +66,11 @@ line and its commits is never redone. Close-out deletes the dir.
 2. **Dispatch** content: where the slice fits, in a line; the slice file path ("read this
    first; its values are exact"); interfaces from merged slices the file cannot know; the
    lead's ruling on any ambiguity; the slice number (it names the report); `model` per the
-   doctrine's task-type binding. Never pasted history or another slice's report. Same-shape
-   edits across files (one field on five DTOs) go in one standard-tier dispatch naming each.
+   doctrine's task-type binding; one line repeating the test rule (run the tests that cover
+   what you change, by name; full suites are CI's). The implementer picks those tests. The
+   brief never widens them ("run all the contract tests"): proof that nothing else broke is
+   CI's. Never pasted history or another slice's report. Same-shape edits across files (one
+   field on five DTOs) go in one standard-tier dispatch naming each.
 3. **Worktree cost.** A fresh worktree has no installed dependencies; install only what the
    slice's stack needs. Before a repo's first wave, confirm tests run concurrently from
    separate worktrees (shared test database, fixed ports); if not, give each its own database
@@ -65,8 +81,9 @@ line and its commits is never redone. Close-out deletes the dir.
    `git merge-base BASE <branch>` equals BASE (else rebase onto BASE or re-dispatch) and
    `git -C <worktree> log --stat BASE..HEAD` shows the report's commits and files, before
    review. DONE_WITH_CONCERNS: correctness or scope doubts are settled before review.
-   NEEDS_CONTEXT: supply it and resume. BLOCKED: more context, a more capable model, a smaller
-   slice, or a ruling that corrects the plan; never the same dispatch again unchanged.
+   NEEDS_CONTEXT: supply it and resume; when only the user can, park it (Questions above).
+   BLOCKED: more context, a more capable model, a smaller slice, or a ruling that corrects
+   the plan; never the same dispatch again unchanged.
 6. **Review**, tiered: own eyes on a trivial slice, the critic on the rest, in parallel as
    slices finish. `review-package -C <worktree> -s <spec-folder> BASE HEAD` writes the package
    and prints its path; the critic gets it with the slice file, the report, the worktree and
@@ -90,10 +107,13 @@ line and its commits is never redone. Close-out deletes the dir.
    Review bots run after push and do not replace the critic; their threads and human comments
    follow `delivery-doctrine:review-feedback`, down to resolving each. A refused push means
    someone else pushed: fetch and look, never force. A PR's worktree stays while it is open.
-10. **Wave gate.** When every PR of the wave is open and critic-clean, show them together
-   with every ruling made inside the wave. On the go-ahead, merge each once mergeable under
-   the house rules (checks, approvals: the repository profile, or ask) with every thread
-   resolved. Enqueue at once the PRs the wave table does not order; an ordered one waits for
+10. **Wave gate.** When every slice of the wave is at an open, critic-clean PR or parked on a
+   question, show one summary: the PRs; **Observations** (what the critics and runs showed
+   that the user should know); **Decisions needed** (every held question, and every ruling
+   made inside the wave with its why and cost if wrong, to confirm or overturn), each
+   readable alone. On the go-ahead, merge each once mergeable under the house rules (checks,
+   approvals: the repository profile, or ask) with every thread resolved; wait for checks
+   with one background wait (`delivery-doctrine:execution-hygiene`). Enqueue at once the PRs the wave table does not order; an ordered one waits for
    what it follows or its release check. Rebase only a PR that conflicts (standard tier);
    regenerate generated files, never hand-merge.
 11. **Cleanup**, after each merge: `git worktree remove <path>`, `git worktree prune`, then

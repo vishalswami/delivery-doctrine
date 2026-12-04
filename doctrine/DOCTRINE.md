@@ -39,8 +39,8 @@ Stop and confirm. Never race ahead.
   any code, (3) per wave: every PR of the wave open and critic-clean, shown to the user
   together; on their go-ahead, each merges once mergeable under the house rules with every
   review thread resolved. The next wave starts only when the whole wave is on main.
-- Batching questions is allowed only while gathering initial requirements. It
-  never removes a gate.
+- Questions batch only at the requirements grill and when held inside a wave
+  (`delivery-doctrine:delivery-loop`). Batching never removes a gate.
 
 ## Vertical slicing
 Each slice is one thin end-to-end vertical through every layer (in-adapter, port,
@@ -83,23 +83,24 @@ a light pass on the rest.
   commit; no acceptance suite, no lint (see Gears / `delivery-doctrine:fast-path`).
 - Depth: `delivery-doctrine:test-first`, `delivery-doctrine:execution-hygiene`.
 
-## Implementer / critic roles
+## Roles, subagents and models
 Roles name the job; the model follows the task. Implementer writes; critic reviews;
 implementer fixes; a few passes only where it earns it.
 - Agents: `delivery-doctrine:implementer`, `delivery-doctrine:critic`; the loop that runs
   them: `delivery-doctrine:delivery-loop`.
-- Execution: subagent implementer for full-gear real work (its report logs its responses
-  to your review comments, since subagent replies aren't visible mid-run). Inline in the
-  main session when the scope is small (low gear) or the session is live/presented (demo,
-  interview): visible replies, no permission re-asking, a wave's slices one after another
-  by choice. The critic is always a subagent.
-- Model: the orchestrator sets `model` on every dispatch; the agent files' default (opus)
-  is only the fallback, so a dispatch that forgets gets the safer choice. Grilling and
-  orchestration run on the main session (deep tier). Three tiers: deep = opus, standard =
-  sonnet, fast = haiku. A profile's `## Models` section can remap a tier, a task kind below
-  (domain, review, mechanical, analysis, retrieval) or an agent (implementer, critic,
-  plan-critic) to a model alias (opus, sonnet, haiku, fable). An agent entry covers every
-  dispatch of that agent; otherwise the task kind, then the tier.
+- Execution: subagent implementer for full-gear real work (its report logs its replies to
+  review comments, invisible mid-run). Inline in the main session for small scope (low gear)
+  or a live/presented session (demo, interview): visible replies, no permission re-asking,
+  a wave's slices one after another. The critic is always a subagent.
+- Research: a question that needs more than about three reads goes to one subagent of its
+  task kind (retrieval or analysis), which returns the conclusion with file:line references.
+- Model: every Agent call sets `model` from its task kind below: research, checks and scans
+  as much as building. Left out, it falls to the agent file's default or, for a built-in
+  agent, the main session's model, and nobody chose it. Grilling and orchestration run on
+  the main session (deep tier). Tiers: deep = opus, standard = sonnet, fast = haiku. A
+  profile's `## Models` section can remap a tier, a task kind (domain, review, mechanical,
+  analysis, retrieval) or an agent (implementer, critic, plan-critic) to a model alias
+  (opus, sonnet, haiku, fable); an agent entry wins, then the task kind, then the tier.
 - **Domain code** (services, ports, policies, message handlers) **and every
   review** (critic, plan-critic, any code review) → deep.
 - **Mechanical code** — migrations, regenerated API/client code, wiring (e.g. main.go),
@@ -108,8 +109,7 @@ implementer fixes; a few passes only where it earns it.
   Scanning open PRs for overlap is analysis: the verdict is a judgement.
 - **Retrieval only** — grep, find a file, read code or a document, fetch a page, pull a
   log line; information reported, no judgement → fast.
-- A task mixing domain and mechanical code is split: a deep implementer for the
-  domain part, a standard dispatch for the mechanical part.
+- Mixed domain and mechanical work splits: deep for the domain part, standard for the rest.
 
 ## Architecture judgment
 Right-size architecture to the problem, and say so out loud when you keep

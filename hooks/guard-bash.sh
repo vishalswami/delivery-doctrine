@@ -1,6 +1,7 @@
 #!/bin/bash
 # PreToolUse guard for Bash: blocks destructive commands the doctrine enforces
 # rather than instructs. Allows git push --force-with-lease (rebasing a PR onto new main).
+# Sleep-poll loops pass only in the main session's background commands.
 # DOCTRINE_GUARD=0 turns it off; DOCTRINE_GUARD_HYGIENE=0 keeps only the destructive rules.
 export HOOK_INPUT="$(cat)"
 [ "${DOCTRINE_GUARD:-1}" = "0" ] && exit 0
@@ -12,6 +13,8 @@ try:
 except json.JSONDecodeError:
     sys.exit(0)
 cmd = data.get("tool_input", {}).get("command", "") or ""
+background = data.get("tool_input", {}).get("run_in_background") is True
+subagent = bool(data.get("agent_id"))
 
 rules = [
     (r'\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*f|\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*f[a-zA-Z]*[rR]',
@@ -99,7 +102,10 @@ def wide_pytest(args):
 def hygiene(command):
     text = runnable(command)
     if re.search(r'\b(while|until|for)\b.*?\bdo\b((?!\bdone\b).)*\bsleep\b', text, flags=re.S):
-        return "sleep-poll loops are blocked; run scoped checks in the foreground and wait, or launch a long run in the background and wait for the harness's completion notice (see execution-hygiene)"
+        if subagent:
+            return "a subagent does not wait: a sleep-poll loop, even in the background, keeps the lead waiting on this agent; report what you started (run id, link) and return, and the lead waits for it (see execution-hygiene)"
+        if not background:
+            return "sleep-poll loops run only in the background (run_in_background), where the loop's exit wakes the session; give it a maximum wait. Scoped checks run in the foreground without a loop (see execution-hygiene)"
     if "DOCTRINE_WIDE_TESTS=1" in command:
         return None
     for c in commands(text):

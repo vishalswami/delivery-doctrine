@@ -15,7 +15,7 @@ Interview me relentlessly about every aspect of this plan until we reach a share
 
 Ask the questions one at a time, waiting for feedback on each question before continuing.
 
-If a question can be answered by exploring the codebase, explore the codebase instead.
+If a question can be answered by exploring the codebase, explore the codebase instead of asking. Two or three reads you do yourself; anything more goes to one subagent, dispatched with `model` for its task kind (retrieval to find and read, analysis when it must judge), asked for the conclusion with file:line references, not the files. Your context is for the grill.
 
 Treat the plan as the human's falsifiable hypothesis — it is theirs, not yours; do not produce your own. If no plan is offered, ask bare for the human's read (their understanding plus a rough design sketch) and wait — reveal nothing you found, no edge cases or judgment calls; hold them for the grill. Then grill to break it against the codebase and glossary (ground truth), never to confirm it.
 
