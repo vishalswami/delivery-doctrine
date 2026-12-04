@@ -3,6 +3,24 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.6.1
+
+- **Models on every dispatch.** The doctrine and the long-session reminder now say every
+  Agent call sets `model` from its task kind, research and checks included, not only
+  building. The fallback sentence is corrected: a built-in agent without `model` runs on the
+  main session's model.
+- **Research goes to a subagent.** A question needing more than about three reads goes to
+  one subagent of its task kind, which returns the conclusion with file:line references.
+  grill-brownfield says the same.
+- **Questions wait until nothing runs.** Inside a wave, a slice that needs the user's answer
+  is parked; the lead asks all held questions at once when no subagent is out. The wave gate
+  summary lists Observations and Decisions needed, each readable alone.
+- **Test scope stays with the implementer.** A brief repeats the test rule and never widens
+  it to whole suites.
+- **Background waits.** The guard allows a sleep-poll loop in the main session's background
+  commands, for remote work such as CI that sends no completion notice. A foreground loop,
+  or any loop in a subagent, is still denied.
+
 ## 0.6.0
 
 - **Skill check.** Before acting on each message, the agent writes a one-line YES/NO for the
