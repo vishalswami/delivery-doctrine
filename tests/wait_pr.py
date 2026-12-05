@@ -1,0 +1,149 @@
+"""Checks bin/doctrine-wait-pr against a fake gh that replays scripted PR states.
+
+Each case gives, per PR number, the states the fake returns on successive polls (the last
+one repeats), and the lines and exit code expected. Run: python3 -I tests/wait_pr.py
+"""
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPT = os.path.join(ROOT, "bin", "doctrine-wait-pr")
+
+FAKE_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if args[:2] == ["repo", "view"]:
+    print(json.dumps({"owner": {"login": "octo"}, "name": "app"}))
+    sys.exit(0)
+number = next(a.split("=", 1)[1] for a in args if a.startswith("number="))
+script = json.load(open(os.environ["FAKE_GH_SCRIPT"]))[number]
+count_file = os.path.join(os.environ["FAKE_GH_DIR"], "count-" + number)
+n = int(open(count_file).read()) if os.path.exists(count_file) else 0
+open(count_file, "w").write(str(n + 1))
+state = script[min(n, len(script) - 1)]
+if state == "error":
+    print("HTTP 502", file=sys.stderr)
+    sys.exit(1)
+if state == "missing":
+    print("GraphQL: Could not resolve to a PullRequest with the number of " + number + ".", file=sys.stderr)
+    sys.exit(1)
+print(json.dumps({"data": {"repository": {"pullRequest": state}}}))
+'''
+
+
+def pr(state="OPEN", mergeable="MERGEABLE", queued=False, auto=False, activity=0, rollup=None, checks=(),
+       head="abc", review=None, threads=()):
+    return {
+        "state": state, "mergeable": mergeable, "isInMergeQueue": queued, "reviewDecision": review,
+        "autoMergeRequest": {"enabledAt": "t"} if auto else None,
+        "reviews": {"totalCount": activity}, "comments": {"totalCount": 0},
+        "reviewThreads": {"nodes": [{"comments": {"totalCount": n}} for n in threads]},
+        "commits": {"nodes": [{"commit": {"oid": head, "statusCheckRollup":
+                    {"state": rollup, "contexts": {"nodes": list(checks)}} if rollup else None}}]},
+    }
+
+
+def run_(name, status="COMPLETED", conclusion="SUCCESS"):
+    return {"__typename": "CheckRun", "name": name, "status": status, "conclusion": conclusion,
+            "detailsUrl": f"https://ci/{name}"}
+
+
+PENDING = pr(rollup="PENDING", checks=[run_("build"), run_("lint", "IN_PROGRESS", None)])
+GREEN_PR = pr(rollup="SUCCESS", checks=[run_("build")])
+FAST = ["--interval", "0", "--settle", "0"]
+
+CASES = [
+    ("failed check", {"12": [PENDING, pr(rollup="FAILURE", checks=[run_("build"), run_("lint", conclusion="FAILURE")])]},
+     FAST + ["12"], 0, ["#12 CHECK_FAILED lint https://ci/lint"]),
+    ("status context failure", {"12": [pr(rollup="FAILURE", checks=[
+        {"__typename": "StatusContext", "context": "ci/legacy", "state": "ERROR", "targetUrl": "https://ci/l"}])]},
+     FAST + ["12"], 0, ["#12 CHECK_FAILED ci/legacy https://ci/l"]),
+    ("merged", {"12": [PENDING, pr(state="MERGED")]}, FAST + ["12"], 0, ["#12 MERGED"]),
+    ("closed", {"12": [pr(state="CLOSED")]}, FAST + ["12"], 0, ["#12 CLOSED"]),
+    ("conflict", {"12": [PENDING, pr(mergeable="CONFLICTING", rollup="PENDING")]}, FAST + ["12"], 0, ["#12 CONFLICT"]),
+    ("unknown mergeable is not a conflict", {"12": [pr(mergeable="UNKNOWN", rollup="PENDING", checks=[run_("b", "QUEUED", None)])]},
+     ["--interval", "0", "--max", "0", "12"], 3, ["TIMEOUT after 0 min; still waiting: #12 (checks 0/1 done)"]),
+    ("dequeued", {"12": [pr(queued=True, auto=True, rollup="PENDING"), pr(rollup="PENDING", checks=[run_("b", "QUEUED", None)])]},
+     FAST + ["12"], 0, ["#12 DEQUEUED"]),
+    ("auto-merge turned off", {"12": [pr(auto=True, rollup="PENDING"), pr(rollup="PENDING", checks=[run_("b", "QUEUED", None)])]},
+     FAST + ["12"], 0, ["#12 AUTO_MERGE_OFF"]),
+    ("green without auto-merge", {"12": [PENDING, pr(rollup="SUCCESS", checks=[run_("build")])]}, FAST + ["12"], 0, ["#12 GREEN"]),
+    ("green with auto-merge waits for the merge", {"12": [pr(auto=True, rollup="SUCCESS", checks=[run_("build")]), pr(state="MERGED")]},
+     FAST + ["12"], 0, ["#12 MERGED"]),
+    ("new review", {"12": [PENDING, pr(rollup="PENDING", activity=2, checks=[run_("b", "QUEUED", None)])]},
+     FAST + ["12"], 0, ["#12 REVIEW 2 new"]),
+    ("review waits to settle", {"12": [PENDING, pr(rollup="PENDING", activity=1, checks=[run_("b", "QUEUED", None)])]},
+     ["--interval", "0", "--settle", "3600", "--max", "0.001", "12"], 3, None),
+    ("review reported with a failure", {"12": [PENDING, pr(rollup="FAILURE", activity=1, checks=[run_("lint", conclusion="FAILURE")])]},
+     ["--interval", "0", "--settle", "3600", "12"], 0, ["#12 CHECK_FAILED lint https://ci/lint", "#12 REVIEW 1 new"]),
+    ("no checks", {"12": [pr()]}, FAST + ["--no-checks-after", "0", "12"], 0, ["#12 NO_CHECKS"]),
+    ("no checks yet is not an event", {"12": [pr()]}, ["--interval", "0", "--max", "0", "12"], 3,
+     ["TIMEOUT after 0 min; still waiting: #12 (no checks yet)"]),
+    ("first event across PRs", {"12": [PENDING], "13": [PENDING, pr(state="MERGED")]}, FAST + ["12", "13"], 0,
+     ["#13 MERGED", "#12 still waiting (checks 1/2 done)"]),
+    ("PR URL", {"7": [pr(state="MERGED")]}, FAST + ["https://github.com/octo/app/pull/7"], 0, ["#7 MERGED"]),
+    ("transient gh errors", {"12": ["error", "error", pr(state="MERGED")]}, FAST + ["12"], 0, ["#12 MERGED"]),
+    ("gh keeps failing", {"12": ["error"]}, FAST + ["12"], 4, []),
+    ("bad PR", {}, FAST + ["main"], 2, []),
+    ("unnamed failure", {"12": [pr(rollup="FAILURE", checks=[run_("build")])]}, FAST + ["12"], 0,
+     ["#12 CHECK_FAILED (unnamed; see gh pr checks 12)"]),
+    ("stale check", {"12": [pr(rollup="FAILURE", checks=[run_("lint", conclusion="STALE")])]}, FAST + ["12"], 0,
+     ["#12 CHECK_FAILED lint https://ci/lint"]),
+    ("skip-green leaves out a PR already green", {"12": [GREEN_PR]}, ["--interval", "0", "--max", "0", "--skip-green", "12"], 3,
+     ["TIMEOUT after 0 min; still waiting: #12 (green)"]),
+    ("skip-green still reports a PR that turns green", {"12": [PENDING, GREEN_PR]}, FAST + ["--skip-green", "12"], 0, ["#12 GREEN"]),
+    ("skip-green ends at a new push", {"12": [GREEN_PR, pr(rollup="PENDING", head="def", checks=[run_("b", "QUEUED", None)]),
+                                              pr(rollup="SUCCESS", head="def", checks=[run_("b")])]},
+     FAST + ["--skip-green", "12"], 0, ["#12 GREEN"]),
+    ("skip-green still reports a review", {"12": [GREEN_PR, pr(rollup="SUCCESS", activity=1, checks=[run_("b")])]},
+     FAST + ["--skip-green", "12"], 0, ["#12 REVIEW 1 new"]),
+    ("auto-merge waiting on a review counts as green", {"12": [pr(auto=True, rollup="SUCCESS", review="REVIEW_REQUIRED", checks=[run_("b")])]},
+     FAST + ["12"], 0, ["#12 GREEN (auto-merge waits on a review)"]),
+    ("settle is quiet time", {"12": [pr(rollup="PENDING", activity=n, checks=[run_("b", "QUEUED", None)]) for n in range(8)]},
+     ["--interval", "0.05", "--settle", "1", "12"], 0, ["#12 REVIEW 7 new"]),
+    ("a new push restarts the no-checks grace", {"12": [PENDING] * 4 + [pr(head="def"), pr(rollup="PENDING", head="def", checks=[run_("b", "QUEUED", None)])]},
+     ["--interval", "0.05", "--no-checks-after", "0.15", "--max", "0.05", "12"], 3, None),
+    ("review thread comments count", {"12": [PENDING, pr(rollup="PENDING", threads=(2, 1), checks=[run_("b", "QUEUED", None)])]},
+     FAST + ["12"], 0, ["#12 REVIEW 3 new"]),
+    ("expected status is not done", {"12": [pr(rollup="PENDING", checks=[
+        {"__typename": "StatusContext", "context": "ci/x", "state": "EXPECTED", "targetUrl": ""}])]},
+     ["--interval", "0", "--max", "0", "12"], 3, ["TIMEOUT after 0 min; still waiting: #12 (checks 0/1 done)"]),
+    ("missing PR fails at once", {"999": ["missing"]}, FAST + ["999"], 4, []),
+    ("an event survives a failure on another PR", {"12": [pr(state="MERGED")], "13": ["error"]}, FAST + ["12", "13"], 0, ["#12 MERGED"]),
+]
+
+
+def main():
+    failures = []
+    with tempfile.TemporaryDirectory() as root:
+        bindir = os.path.join(root, "bin")
+        os.makedirs(bindir)
+        fake = os.path.join(bindir, "gh")
+        with open(fake, "w") as f:
+            f.write(FAKE_GH)
+        os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
+        for name, script, args, want_code, want_lines in CASES:
+            with tempfile.TemporaryDirectory(dir=root) as case:
+                path = os.path.join(case, "script.json")
+                with open(path, "w") as f:
+                    json.dump(script, f)
+                env = {"PATH": bindir + os.pathsep + os.environ["PATH"], "FAKE_GH_SCRIPT": path,
+                       "FAKE_GH_DIR": case, "HOME": case}
+                done = subprocess.run(["bash", SCRIPT, *args], capture_output=True, text=True, env=env, timeout=30)
+                lines = done.stdout.strip().splitlines()
+                if done.returncode != want_code:
+                    failures.append(f"{name}: exit {done.returncode}, expected {want_code}; out={lines} err={done.stderr.strip()[-200:]}")
+                elif want_lines is not None and lines != want_lines:
+                    failures.append(f"{name}: printed {lines}, expected {want_lines}")
+    for failure in failures:
+        print(failure)
+    print(f"{len(CASES)} cases, {len(failures)} failures")
+    sys.exit(1 if failures else 0)
+
+
+if __name__ == "__main__":
+    main()

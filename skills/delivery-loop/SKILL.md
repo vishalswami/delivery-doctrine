@@ -4,7 +4,7 @@ description: Use after Gate 2 to run the per-wave loop, and for commits and PRs 
   Commit modes, the build scratch dir and ledger, implementer dispatch into worktrees, report
   handling, review packages and the critic, the fix loop, push and PR, the wave gate, merge
   and cleanup, and inline mode.
-allowed-tools: Bash(build-scratch *) Bash(review-package *)
+allowed-tools: Bash(build-scratch *) Bash(review-package *) Bash(doctrine-wait-pr *)
 ---
 
 # Delivery Loop
@@ -107,14 +107,27 @@ line and its commits is never redone. Close-out deletes the dir.
    Review bots run after push and do not replace the critic; their threads and human comments
    follow `delivery-doctrine:review-feedback`, down to resolving each. A refused push means
    someone else pushed: fetch and look, never force. A PR's worktree stays while it is open.
+   After pushing, the lead runs `doctrine-wait-pr` on every open PR of the wave, in the
+   background, and acts on each line it prints:
+   - CHECK_FAILED: resume the slice's implementer with the failure.
+   - CONFLICT: rebase (standard tier, step 10's rules).
+   - REVIEW: `delivery-doctrine:review-feedback`; review bots count, so expect one after a push.
+   - GREEN: nothing to do until the wave gate. NO_CHECKS: the repository has no CI for it;
+     treat it as green.
+   - DEQUEUED or AUTO_MERGE_OFF: read why on the PR before re-enabling anything.
+   - MERGED: cleanup (step 11). CLOSED: ask the user.
+   - TIMEOUT (exit 3): restart once, then ask. Exit 4: check `gh auth status` and the PR.
+   Then it starts the waiter again on the PRs still open, with `--skip-green` so a PR already
+   green does not wake it again.
 10. **Wave gate.** When every slice of the wave is at an open, critic-clean PR or parked on a
    question, show one summary: the PRs; **Observations** (what the critics and runs showed
    that the user should know); **Decisions needed** (every held question, and every ruling
    made inside the wave with its why and cost if wrong, to confirm or overturn), each
    readable alone. On the go-ahead, merge each once mergeable under the house rules (checks,
-   approvals: the repository profile, or ask) with every thread resolved; wait for checks
-   with one background wait (`delivery-doctrine:execution-hygiene`). Enqueue at once the PRs the wave table does not order; an ordered one waits for
-   what it follows or its release check. Rebase only a PR that conflicts (standard tier);
+   approvals: the repository profile, or ask) with every thread resolved, waiting through
+   `doctrine-wait-pr` (auto-merge where the repository allows it and the house rules do).
+   Enqueue at once the PRs the wave table does not order; an ordered one waits for what it
+   follows or its release check. Rebase only a PR that conflicts (standard tier);
    regenerate generated files, never hand-merge.
 11. **Cleanup**, after each merge: `git worktree remove <path>`, `git worktree prune`, then
    `git branch -d` after a merge-commit merge, or `git branch -D` after a squash or rebase

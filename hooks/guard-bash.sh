@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse guard for Bash: blocks destructive commands the doctrine enforces
 # rather than instructs. Allows git push --force-with-lease (rebasing a PR onto new main).
-# Sleep-poll loops pass only in the main session's background commands.
+# Waits (sleep-poll loops, doctrine-wait-pr, gh watchers) pass only in main-session background commands.
 # DOCTRINE_GUARD=0 turns it off; DOCTRINE_GUARD_HYGIENE=0 keeps only the destructive rules.
 export HOOK_INPUT="$(cat)"
 [ "${DOCTRINE_GUARD:-1}" = "0" ] && exit 0
@@ -45,7 +45,7 @@ GO_VALUE_FLAGS = {"-run", "-skip", "-count", "-timeout", "-tags", "-p", "-parall
                   "-exec", "-shuffle", "-outputdir", "-ldflags", "-gcflags"}
 PYTEST_VALUE_FLAGS = {"-m", "-n", "-p", "-W", "-o", "-c", "-r", "--maxfail", "--tb",
                       "--durations", "--rootdir", "--confcutdir", "--basetemp", "--dist"}
-LAUNCHERS = re.compile(r'^((\w+=\S*|env|time|nice|timeout\s+\S+|xargs(\s+-\S+)*|uv\s+run(\s+--with\s+\S+)*|poetry\s+run|pipenv\s+run|python3?\s+-m)\s+)*')
+LAUNCHERS = re.compile(r'^((\w+=\S*|env|time|nice|nohup|setsid|exec|timeout\s+\S+|xargs(\s+-\S+)*|uv\s+run(\s+--with\s+\S+)*|poetry\s+run|pipenv\s+run|python3?\s+-m)\s+)*')
 REDIRECT = re.compile(r'^(\d*|&)(>>?|<)(&?\S+)?$')
 
 
@@ -99,13 +99,42 @@ def wide_pytest(args):
     return None
 
 
+GH_GLOBAL_VALUE_FLAGS = {"-R", "--repo", "--hostname"}
+
+
+def watcher(words):
+    words = [w.strip("()") for w in words]
+    words = [w for w in words if w]
+    if "--help" in words or "-h" in words:
+        return False
+    if words[:1] in (["bash"], ["sh"]):
+        words = words[1:]
+    name = words[0].rsplit("/", 1)[-1] if words else ""
+    if name == "doctrine-wait-pr":
+        return True
+    if name != "gh":
+        return False
+    rest, i = [], 1
+    while i < len(words):
+        w = words[i]
+        if w in GH_GLOBAL_VALUE_FLAGS:
+            i += 2
+            continue
+        if w.split("=", 1)[0] not in GH_GLOBAL_VALUE_FLAGS:
+            rest.append(w)
+        i += 1
+    return rest[:2] == ["run", "watch"] or (rest[:2] == ["pr", "checks"]
+                                           and any(w.startswith("--watch") for w in rest))
+
+
 def hygiene(command):
     text = runnable(command)
-    if re.search(r'\b(while|until|for)\b.*?\bdo\b((?!\bdone\b).)*\bsleep\b', text, flags=re.S):
+    loop = re.search(r'\b(while|until|for)\b.*?\bdo\b((?!\bdone\b).)*\bsleep\b', text, flags=re.S)
+    if loop or any(watcher(c.split()) for c in commands(text)):
         if subagent:
-            return "a subagent does not wait: a sleep-poll loop, even in the background, keeps the lead waiting on this agent; report what you started (run id, link) and return, and the lead waits for it (see execution-hygiene)"
+            return "a subagent does not wait: a sleep-poll loop or watcher (doctrine-wait-pr, gh run watch, gh pr checks --watch), even in the background, keeps the lead waiting on this agent; report what you started (run id, link, PR) and return, and the lead waits for it (see execution-hygiene)"
         if not background:
-            return "sleep-poll loops run only in the background (run_in_background), where the loop's exit wakes the session; give it a maximum wait. Scoped checks run in the foreground without a loop (see execution-hygiene)"
+            return "waits (a sleep-poll loop, doctrine-wait-pr, gh run watch, gh pr checks --watch) run only in the background (run_in_background), where their exit wakes the session; give a loop a maximum wait. Scoped checks run in the foreground without a loop (see execution-hygiene)"
     if "DOCTRINE_WIDE_TESTS=1" in command:
         return None
     for c in commands(text):

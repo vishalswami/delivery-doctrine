@@ -1,0 +1,233 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec python3 -I - "$@" <<'PY'
+"""Wait for the first event on one or more GitHub pull requests, then exit.
+
+usage: doctrine-wait-pr [--repo OWNER/NAME] [--interval SEC] [--max MIN] [--settle SEC]
+                        [--skip-green] PR...
+
+Run it in the background (run_in_background) from the main session: the shell polls, the
+session sleeps, and the exit wakes it. Events, one line each:
+  #12 CHECK_FAILED <check> <link>   a check on the head commit failed
+  #12 CONFLICT                      the PR conflicts with its base
+  #12 DEQUEUED                      the PR left the merge queue without merging
+  #12 AUTO_MERGE_OFF                auto-merge was turned off while the PR is open
+  #12 REVIEW <n> new                reviews or comments arrived, then --settle seconds of quiet
+  #12 GREEN                         every check passed and nothing will merge it on its own
+                                    (auto-merge waiting on a review counts as nothing)
+  #12 NO_CHECKS                     no check appeared on the head commit within 10 minutes
+  #12 MERGED / CLOSED
+--skip-green leaves out a PR that is already green when the waiter starts, so a restart
+waits for what comes next (a review, a merge, a failure after a new push).
+Exit 0 on an event, 3 when --max passes first, 4 when gh fails (a PR that does not exist,
+or five failures in a row), 2 on bad usage.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      state mergeable isInMergeQueue reviewDecision
+      autoMergeRequest { enabledAt }
+      reviews { totalCount }
+      comments { totalCount }
+      reviewThreads(first: 100) { nodes { comments { totalCount } } }
+      commits(last: 1) { nodes { commit { oid statusCheckRollup { state
+        contexts(first: 100) { nodes {
+          __typename
+          ... on CheckRun { name status conclusion detailsUrl }
+          ... on StatusContext { context state targetUrl }
+        } } } } } }
+    }
+  }
+}
+"""
+FAILED_RUN = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
+FAILED_STATUS = {"FAILURE", "ERROR"}
+WAITING_ON_REVIEW = {"REVIEW_REQUIRED", "CHANGES_REQUESTED"}
+PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
+
+
+class Fatal(Exception):
+    pass
+
+
+def gh(*args):
+    done = subprocess.run(["gh", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        message = lines[-1] if lines else f"gh exited {done.returncode}"
+        raise (Fatal if "Could not resolve" in message else RuntimeError)(message)
+    return done.stdout
+
+
+def targets(prs, repo, error):
+    found = []
+    for pr in prs:
+        url = PR_URL.search(pr)
+        if url:
+            found.append((url.group(1), url.group(2), url.group(3), int(url.group(4))))
+            continue
+        if not pr.lstrip("#").isdigit():
+            error(f"not a PR number or URL: {pr}")
+        if not repo:
+            here = json.loads(gh("repo", "view", "--json", "owner,name"))
+            repo = f"{here['owner']['login']}/{here['name']}"
+        owner, _, name = repo.partition("/")
+        found.append((None, owner, name, int(pr.lstrip("#"))))
+    return found
+
+
+def fetch(host, owner, name, number):
+    args = ["api", "graphql"] + (["--hostname", host] if host and host != "github.com" else [])
+    out = gh(*args, "-f", f"query={QUERY}", "-f", f"owner={owner}", "-f", f"name={name}",
+             "-F", f"number={number}")
+    pr = json.loads(out)["data"]["repository"]["pullRequest"]
+    threads = sum(t["comments"]["totalCount"] for t in pr["reviewThreads"]["nodes"])
+    commit = (pr["commits"]["nodes"] or [{"commit": {}}])[0]["commit"]
+    rollup = commit.get("statusCheckRollup")
+    return {
+        "state": pr["state"],
+        "head": commit.get("oid"),
+        "conflict": pr["mergeable"] == "CONFLICTING",
+        "queued": bool(pr["isInMergeQueue"]),
+        "auto": pr["autoMergeRequest"] is not None,
+        "review_wait": pr.get("reviewDecision") in WAITING_ON_REVIEW,
+        "activity": pr["reviews"]["totalCount"] + pr["comments"]["totalCount"] + threads,
+        "rollup": (rollup or {}).get("state"),
+        "checks": (rollup or {}).get("contexts", {}).get("nodes", []),
+    }
+
+
+def failures(checks):
+    for c in checks:
+        if c["__typename"] == "CheckRun" and c.get("conclusion") in FAILED_RUN:
+            yield c["name"], c.get("detailsUrl") or ""
+        elif c["__typename"] == "StatusContext" and c.get("state") in FAILED_STATUS:
+            yield c["context"], c.get("targetUrl") or ""
+
+
+def finished(check):
+    if check["__typename"] == "CheckRun":
+        return check.get("status") == "COMPLETED"
+    return check.get("state") not in ("PENDING", "EXPECTED")
+
+
+def progress(snap):
+    checks = snap["checks"]
+    if snap["rollup"] == "SUCCESS":
+        return "green"
+    return f"checks {sum(map(finished, checks))}/{len(checks)} done" if checks else "no checks yet"
+
+
+def green(snap):
+    return snap["rollup"] == "SUCCESS" and not snap["queued"] and (not snap["auto"] or snap["review_wait"])
+
+
+class Watch:
+    def __init__(self, number, skip_green):
+        self.number = number
+        self.skip_green = skip_green
+        self.first = None
+        self.head = None
+        self.seen = {"queued": False, "auto": False}
+        self.last_new = 0
+        self.review_at = None
+        self.started = None
+
+    def events(self, now, snap, settle, no_checks_after):
+        tag = f"#{self.number}"
+        if self.first is None:
+            self.first, self.head, self.started = snap, snap["head"], now
+            self.skip_green = self.skip_green and green(snap)
+        elif snap["head"] != self.head:
+            self.head, self.started, self.skip_green = snap["head"], now, False
+        if snap["state"] == "MERGED":
+            return [f"{tag} MERGED"]
+        if snap["state"] == "CLOSED":
+            return [f"{tag} CLOSED"]
+        found = [f"{tag} CHECK_FAILED {name} {link}".rstrip() for name, link in failures(snap["checks"])]
+        if not found and snap["rollup"] in ("FAILURE", "ERROR"):
+            found.append(f"{tag} CHECK_FAILED (unnamed; see gh pr checks {self.number})")
+        if snap["conflict"]:
+            found.append(f"{tag} CONFLICT")
+        if self.seen["queued"] and not snap["queued"]:
+            found.append(f"{tag} DEQUEUED")
+        elif self.seen["auto"] and not snap["auto"]:
+            found.append(f"{tag} AUTO_MERGE_OFF")
+        self.seen = {"queued": snap["queued"], "auto": snap["auto"]}
+        new = snap["activity"] - self.first["activity"]
+        if new > self.last_new:
+            self.last_new, self.review_at = new, now
+        if new > 0 and (found or now - self.review_at >= settle):
+            found.append(f"{tag} REVIEW {new} new")
+        if found:
+            return found
+        if green(snap) and not self.skip_green:
+            return [f"{tag} GREEN" + (" (auto-merge waits on a review)" if snap["auto"] else "")]
+        if not snap["checks"] and not snap["rollup"] and now - self.started >= no_checks_after:
+            return [f"{tag} NO_CHECKS"]
+        return []
+
+
+def main():
+    p = argparse.ArgumentParser(prog="doctrine-wait-pr", description=__doc__.split("\n")[1])
+    p.add_argument("prs", nargs="+", metavar="PR")
+    p.add_argument("--repo", help="OWNER/NAME for bare PR numbers (default: the current repo)")
+    p.add_argument("--interval", type=float, default=60, help="seconds between checks (default 60)")
+    p.add_argument("--max", type=float, default=90, help="minutes before giving up (default 90)")
+    p.add_argument("--settle", type=float, default=120,
+                   help="seconds of quiet after new review activity before reporting it (default 120)")
+    p.add_argument("--skip-green", action="store_true",
+                   help="leave out PRs already green at start (for a restart)")
+    p.add_argument("--no-checks-after", type=float, default=600, help=argparse.SUPPRESS)
+    a = p.parse_args()
+    if a.interval < 0 or a.max < 0 or a.settle < 0:
+        p.error("--interval, --max and --settle must not be negative")
+    try:
+        prs = targets(a.prs, a.repo, p.error)
+    except (RuntimeError, Fatal) as e:
+        print(f"gh failed: {e}", file=sys.stderr)
+        sys.exit(4)
+    watches = {pr: Watch(pr[3], a.skip_green) for pr in prs}
+    start, errors, last = time.monotonic(), 0, {}
+    while True:
+        now = time.monotonic()
+        found = []
+        try:
+            for pr, watch in watches.items():
+                snap = fetch(*pr)
+                last[pr] = snap
+                found += watch.events(now, snap, a.settle, a.no_checks_after)
+            errors = 0
+        except Fatal as e:
+            print(f"gh failed: {e}", file=sys.stderr)
+            sys.exit(4)
+        except (RuntimeError, KeyError, TypeError, ValueError) as e:
+            errors += 1
+            if errors >= 5:
+                print(f"gh failed 5 times in a row: {e}", file=sys.stderr)
+                sys.exit(4)
+        if found:
+            reported = {int(line.split()[0][1:]) for line in found}
+            print("\n".join(found))
+            for pr, snap in last.items():
+                if pr[3] not in reported:
+                    print(f"#{pr[3]} still waiting ({progress(snap)})")
+            sys.exit(0)
+        if now - start >= a.max * 60:
+            waiting = ", ".join(f"#{pr[3]} ({progress(s)})" for pr, s in last.items())
+            print(f"TIMEOUT after {a.max:g} min; still waiting: {waiting or 'no answer from gh'}")
+            sys.exit(3)
+        time.sleep(a.interval)
+
+
+main()
+PY

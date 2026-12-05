@@ -32,12 +32,17 @@ CI's, on every push.
   in the background, and waited for through the harness's completion notice, never a poll.
 - **Wait on remote work from the lead, in the background.** A CI run, a remote job or a
   merge sends no completion notice. The lead waits with one background command
-  (`run_in_background`) with a maximum wait, such as
-  `for i in $(seq 1 30); do <status is final> && break; sleep 60; done`; its exit wakes
-  the session and costs nothing meanwhile. Never a check per
-  model turn. The guard denies a sleep loop in the foreground, and in a subagent at all: a
-  subagent that waits keeps the lead waiting on it, so it reports what it started (run id,
-  link) and returns.
+  (`run_in_background`); its exit wakes the session, and it costs nothing meanwhile. Never a
+  status check per model turn, never a waiter agent.
+  - Pull requests: `doctrine-wait-pr <pr>...`, on all the PRs at once. It exits on the first
+    event (a failed check, conflict, merge, close, removal from the merge queue, auto-merge
+    turned off, new review activity once quiet, all green, no checks at all) with one line
+    per event, or after `--max` minutes.
+  - Anything else: a loop with a maximum wait, such as
+    `for i in $(seq 1 30); do <status is final> && break; sleep 60; done`.
+  - The guard denies these waits in the foreground, and in a subagent at all: a subagent
+    that waits keeps the lead waiting on it, so it reports what it started (run id, link,
+    PR) and returns.
 - **On any hang, take a thread dump immediately** instead of waiting out the timeout — it
   names the cause in seconds. The command is stack-specific; see the language profile.
 - **Kill only the PID you own.** Never kill a shared tool, or a port you aren't tracking —

@@ -111,7 +111,7 @@ the main session.
 | Hook | What it does |
 |---|---|
 | Doctrine | Injects the method at session start, plus your profiles (below) |
-| Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and sleep-poll loops except a main-session background wait. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
+| Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
@@ -122,6 +122,7 @@ the main session.
 |---|---|
 | `build-scratch` | Prints the orchestrating session's git-ignored scratch folder |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
+| `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check, conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 60 s, so the session spends no tokens while waiting |
 | `doctrine-diagnose` | Reports what the doctrine did in a session: gear, skills loaded and never loaded, subagents, guard denials, likely misses. `--bundle <file>` writes a scrubbed copy, with no message text, file contents or command text, to attach to a public issue |
 
 Claude Code puts `bin/` on the Bash tool's path while the plugin is enabled, so the skills call
@@ -182,7 +183,7 @@ Set in the `env` block of `~/.claude/settings.json`.
 | Variable | Default | Effect |
 |---|---|---|
 | `DOCTRINE_WIDE_TESTS=1` | off | Prefix one command to let a wide test run past the guard |
-| `DOCTRINE_GUARD_HYGIENE=0` | on | Keep only the guard's destructive-command blocks; allow wide test runs and sleep-poll loops |
+| `DOCTRINE_GUARD_HYGIENE=0` | on | Keep only the guard's destructive-command blocks; allow wide test runs, sleep-poll loops and watchers anywhere |
 | `DOCTRINE_GUARD=0` | on | Turn the guard off entirely |
 | `DOCTRINE_SKILL_CHECK=0` | on | Turn off the per-message skill check |
 | `DOCTRINE_ANCHOR=0` | on | Turn off the long-session anchor |
@@ -199,7 +200,8 @@ while keeping edits gated, in `~/.claude/settings.json`:
 {
   "permissions": {
     "allow": ["Read", "Grep", "Glob", "Task", "TodoWrite", "WebFetch", "WebSearch",
-              "Bash(build-scratch *)", "Bash(review-package *)"],
+              "Bash(build-scratch *)", "Bash(review-package *)",
+              "Bash(doctrine-wait-pr *)"],
     "ask": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
   }
 }
@@ -285,7 +287,9 @@ when a person has read and stands behind every line.
    executes.
 5. If you touch `bin/doctrine-diagnose`, run `python3 -I tests/diagnose.py`. Its fixtures in
    `tests/fixtures/` are synthetic; never commit a real transcript.
-6. Open a pull request that says what changed and why.
+6. If you touch `bin/doctrine-wait-pr`, run `python3 -I tests/wait_pr.py`. It replays scripted
+   PR states through a fake `gh`.
+7. Open a pull request that says what changed and why.
 
 ### Releasing (maintainer)
 
