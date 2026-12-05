@@ -3,6 +3,12 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.6.3
+
+- `doctrine-wait-pr` checks every 30 s instead of 60 s, so an event reaches the session up to
+  30 s sooner. Each check costs one point of GitHub's hourly GraphQL quota; when fewer than 500
+  points are left, it slows to a quarter of its pace.
+
 ## 0.6.2
 
 - **doctrine-wait-pr.** Waits on one or more pull requests in the background and exits on the
