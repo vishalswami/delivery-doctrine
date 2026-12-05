@@ -3,6 +3,16 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.6.2
+
+- **doctrine-wait-pr.** Waits on one or more pull requests in the background and exits on the
+  first event: a failed check, conflict, merge, close, removal from the merge queue, new review
+  activity (once quiet), auto-merge turned off, all green, or no checks. `--skip-green` lets a
+  restart wait past PRs already green. The shell polls `gh`; the session spends no tokens until
+  something happens. The delivery loop runs it after each push and at the wave gate.
+- The guard treats `doctrine-wait-pr`, `gh run watch` and `gh pr checks --watch` like sleep-poll
+  loops: main-session background only.
+
 ## 0.6.1
 
 - **Models on every dispatch.** The doctrine and the long-session reminder now say every
