@@ -122,7 +122,7 @@ the main session.
 |---|---|
 | `build-scratch` | Prints the orchestrating session's git-ignored scratch folder |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
-| `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check, conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 60 s, so the session spends no tokens while waiting |
+| `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check, conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
 | `doctrine-diagnose` | Reports what the doctrine did in a session: gear, skills loaded and never loaded, subagents, guard denials, likely misses. `--bundle <file>` writes a scrubbed copy, with no message text, file contents or command text, to attach to a public issue |
 
 Claude Code puts `bin/` on the Bash tool's path while the plugin is enabled, so the skills call

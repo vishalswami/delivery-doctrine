@@ -20,6 +20,8 @@ session sleeps, and the exit wakes it. Events, one line each:
   #12 MERGED / CLOSED
 --skip-green leaves out a PR that is already green when the waiter starts, so a restart
 waits for what comes next (a review, a merge, a failure after a new push).
+Each check costs one point of GitHub's hourly GraphQL quota (5000); below 500 left, it
+slows to a quarter of its pace.
 Exit 0 on an event, 3 when --max passes first, 4 when gh fails (a PR that does not exist,
 or five failures in a row), 2 on bad usage.
 """
@@ -32,6 +34,7 @@ import time
 
 QUERY = """
 query($owner: String!, $name: String!, $number: Int!) {
+  rateLimit { remaining }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       state mergeable isInMergeQueue reviewDecision
@@ -51,6 +54,7 @@ query($owner: String!, $name: String!, $number: Int!) {
 """
 FAILED_RUN = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"}
 FAILED_STATUS = {"FAILURE", "ERROR"}
+LOW_QUOTA = 500
 WAITING_ON_REVIEW = {"REVIEW_REQUIRED", "CHANGES_REQUESTED"}
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 
@@ -89,7 +93,8 @@ def fetch(host, owner, name, number):
     args = ["api", "graphql"] + (["--hostname", host] if host and host != "github.com" else [])
     out = gh(*args, "-f", f"query={QUERY}", "-f", f"owner={owner}", "-f", f"name={name}",
              "-F", f"number={number}")
-    pr = json.loads(out)["data"]["repository"]["pullRequest"]
+    data = json.loads(out)["data"]
+    pr = data["repository"]["pullRequest"]
     threads = sum(t["comments"]["totalCount"] for t in pr["reviewThreads"]["nodes"])
     commit = (pr["commits"]["nodes"] or [{"commit": {}}])[0]["commit"]
     rollup = commit.get("statusCheckRollup")
@@ -103,6 +108,7 @@ def fetch(host, owner, name, number):
         "activity": pr["reviews"]["totalCount"] + pr["comments"]["totalCount"] + threads,
         "rollup": (rollup or {}).get("state"),
         "checks": (rollup or {}).get("contexts", {}).get("nodes", []),
+        "rate_left": (data.get("rateLimit") or {}).get("remaining"),
     }
 
 
@@ -181,7 +187,8 @@ def main():
     p = argparse.ArgumentParser(prog="doctrine-wait-pr", description=__doc__.split("\n")[1])
     p.add_argument("prs", nargs="+", metavar="PR")
     p.add_argument("--repo", help="OWNER/NAME for bare PR numbers (default: the current repo)")
-    p.add_argument("--interval", type=float, default=60, help="seconds between checks (default 60)")
+    p.add_argument("--interval", type=float, default=30,
+                   help="seconds between checks (default 30; four times slower when the API quota runs low)")
     p.add_argument("--max", type=float, default=90, help="minutes before giving up (default 90)")
     p.add_argument("--settle", type=float, default=120,
                    help="seconds of quiet after new review activity before reporting it (default 120)")
@@ -226,7 +233,8 @@ def main():
             waiting = ", ".join(f"#{pr[3]} ({progress(s)})" for pr, s in last.items())
             print(f"TIMEOUT after {a.max:g} min; still waiting: {waiting or 'no answer from gh'}")
             sys.exit(3)
-        time.sleep(a.interval)
+        low = any(s.get("rate_left") is not None and s["rate_left"] < LOW_QUOTA for s in last.values())
+        time.sleep(a.interval * (4 if low else 1))
 
 
 main()

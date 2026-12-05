@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "bin", "doctrine-wait-pr")
@@ -31,7 +32,8 @@ if state == "error":
 if state == "missing":
     print("GraphQL: Could not resolve to a PullRequest with the number of " + number + ".", file=sys.stderr)
     sys.exit(1)
-print(json.dumps({"data": {"repository": {"pullRequest": state}}}))
+rate = state.pop("_rate", 4000)
+print(json.dumps({"data": {"rateLimit": {"remaining": rate}, "repository": {"pullRequest": state}}}))
 '''
 
 
@@ -139,9 +141,22 @@ def main():
                     failures.append(f"{name}: exit {done.returncode}, expected {want_code}; out={lines} err={done.stderr.strip()[-200:]}")
                 elif want_lines is not None and lines != want_lines:
                     failures.append(f"{name}: printed {lines}, expected {want_lines}")
+        for rate, slow in ((4000, False), (100, True), (0, True)):
+            with tempfile.TemporaryDirectory(dir=root) as case:
+                path = os.path.join(case, "script.json")
+                with open(path, "w") as f:
+                    json.dump({"12": [dict(PENDING, _rate=rate), pr(state="MERGED")]}, f)
+                env = {"PATH": bindir + os.pathsep + os.environ["PATH"], "FAKE_GH_SCRIPT": path,
+                       "FAKE_GH_DIR": case, "HOME": case}
+                began = time.monotonic()
+                done = subprocess.run(["bash", SCRIPT, "--interval", "0.5", "12"], capture_output=True, text=True,
+                                      env=env, timeout=30)
+                elapsed = time.monotonic() - began
+                if done.stdout.strip() != "#12 MERGED" or (elapsed >= 2.0) != slow:
+                    failures.append(f"quota {rate} left: took {elapsed:.1f}s, expected {'at least' if slow else 'under'} 2s; out={done.stdout.strip()!r}")
     for failure in failures:
         print(failure)
-    print(f"{len(CASES)} cases, {len(failures)} failures")
+    print(f"{len(CASES) + 3} cases, {len(failures)} failures")
     sys.exit(1 if failures else 0)
 
 
