@@ -3,6 +3,25 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.6.4
+
+- **The brownfield grill reads the latest base.** It fetches, names the base and its sha in its
+  first message, and reads in place only when the checkout is clean at that commit; otherwise
+  it reads a detached worktree of the base in the build's scratch dir. Research subagents, the
+  planner and the plan-critic read the same path; slices.md records it (relative to the repo
+  root) with the sha, and the first wave removes it and says what moved since.
+- **The wave gate goes out before CI finishes.** The summary is sent as soon as the last slice
+  reaches its PR, so the user reviews while CI and review bots run. Later events come as short
+  follow-ups naming the PR; a fix that changes behavior, or a bot finding the lead would not
+  simply fix, waits for the user before merging.
+- **Close-out keeps facts, not history.** plan.md holds the status and the requirements as
+  current behavior: no slice numbers, PR links, planned-versus-built notes, run logs or check
+  lists. A departure becomes the current fact in design.md, or nothing. The verify reviewer
+  checks that no history was kept.
+- delivery-loop is back within the 120-line limit: the PR lifecycle (waiter events, merging,
+  cleanup), worktree setup and inline mode moved to `skills/delivery-loop/references/`, read
+  when the loop reaches them.
+
 ## 0.6.3
 
 - `doctrine-wait-pr` checks every 30 s instead of 60 s, so an event reaches the session up to
