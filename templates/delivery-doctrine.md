@@ -15,6 +15,9 @@ An agent entry covers every dispatch of that agent; otherwise task kind, then ti
 - fast: <default haiku — retrieval only>
 - <task kind: domain | review | mechanical | analysis | retrieval>: <alias>
 - <agent: implementer | critic | plan-critic>: <alias, e.g. critic: fable>
+- second-reviewer: <non-Claude ids, comma-separated: openrouter/<vendor>/<model>, openai/<model>, codex/<model>; or off>
+- analysis: <an alias, or a non-Claude id as above: research then splits into Claude retrieval and that model's analysis>
+- analysis-mcp: <codex/ analysis only: server (tool, tool) from ~/.codex/config.toml; Codex then researches itself>
 
 ## Specs
 - Folder: <e.g. docs/specs/<date>-<feature>/ with plan.md, design.md, deferred.md, slices.md, slices/>

@@ -92,15 +92,15 @@ implementer fixes; a few passes only where it earns it.
   review comments, invisible mid-run). Inline in the main session for small scope (low gear)
   or a live/presented session (demo, interview): visible replies, no permission re-asking,
   a wave's slices one after another. The critic is always a subagent.
-- Research: a question that needs more than about three reads goes to one subagent of its
-  task kind (retrieval or analysis), which returns the conclusion with file:line references.
+- Research: past about three reads, one subagent of its task kind (retrieval or analysis)
+  returns the conclusion with file:line references (non-Claude `analysis`: external-models).
 - Model: every Agent call sets `model` from its task kind below: research, checks and scans
   as much as building. Left out, it falls to the agent file's default or, for a built-in
   agent, the main session's model, and nobody chose it. Grilling and orchestration run on
   the main session (deep tier). Tiers: deep = opus, standard = sonnet, fast = haiku. A
   profile's `## Models` section can remap a tier, a task kind (domain, review, mechanical,
-  analysis, retrieval) or an agent (implementer, critic, plan-critic) to a model alias
-  (opus, sonnet, haiku, fable); an agent entry wins, then the task kind, then the tier.
+  analysis, retrieval) or an agent (implementer, critic, plan-critic) to an alias (opus,
+  sonnet, haiku, fable), agent over kind over tier; non-Claude ids: external-models.
 - **Domain code** (services, ports, policies, message handlers) **and every
   review** (critic, plan-critic, any code review) → deep.
 - **Mechanical code** — migrations, regenerated API/client code, wiring (e.g. main.go),

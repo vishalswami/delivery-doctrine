@@ -1,0 +1,309 @@
+#!/usr/bin/env bash
+# Send work to a non-Claude model and print its answer.
+#   doctrine-external review <package> --model <id> --slice <file> [--report <file>] [--profile <skill>]...
+#   doctrine-external ask --model <id> --question <text|@file> --context <file>... [--dir <repo>]
+#                         [--mcp <server>[:tool,tool]]...   (codex/ only: MCP servers from ~/.codex/config.toml)
+# The provider comes from the id's prefix:
+#   openrouter/<vendor>/<model>  OpenRouter chat API, key OPENROUTER_API_KEY (per token)
+#   openai/<model>               OpenAI chat API, key OPENAI_API_KEY (per token)
+#   codex/<model>                `codex exec`, read-only sandbox working in --dir, the user's Codex
+#                                login; its user config (MCP servers, providers) is not loaded and
+#                                API keys are removed from its environment
+# Keys come from the environment only and are never printed.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+export DOCTRINE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$here")}"
+exec python3 -I - "$@" <<'PY'
+import argparse, http.client, json, os, re, signal, subprocess, sys, tempfile, time, tomllib, urllib.error, urllib.request
+
+ROOT = os.environ["DOCTRINE_PLUGIN_ROOT"]
+PROVIDERS = {
+    "openrouter": ("OPENROUTER_API_KEY", os.environ.get(
+        "DOCTRINE_OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")),
+    "openai": ("OPENAI_API_KEY", os.environ.get(
+        "DOCTRINE_OPENAI_URL", "https://api.openai.com/v1/chat/completions")),
+    "codex": (None, None),
+}
+
+NO_TOOLS = """You have no tools, no shell and no skills: you see only the text below. Where the
+instructions name a skill, a command or a file you cannot open, apply its principle from what
+it says here; never claim to have run or opened anything."""
+CODEX_TOOLS = """You run in a read-only sandbox, working in {dir}: read and search files there
+only. Never edit, run tests or commands that change anything, or reach the network except
+through MCP tools named below; where the
+instructions below say otherwise, this note wins. Where they name a skill you cannot load,
+apply its principle from what it says here.{mcp}"""
+MCP_NOTE = """ You may also call the MCP tools offered ({names}) to look things up and gather
+the facts you need; never use one to create, change, send or delete anything. Cite each
+looked-up fact with the tool and query that gave it."""
+
+REVIEW = """You are a second reviewer of one slice, next to the main critic, and your findings
+are merged with its findings. {tools} A finding needs a file:line from the diff; what you
+cannot judge goes under Set aside with why.
+
+The critic's instructions follow; follow their stages, Output and Calibration exactly.
+"""
+
+ASK = """You answer one question for a lead engineer. {tools} {gather}
+
+Answer in this shape, nothing before or after:
+- **Conclusion**: the answer in a few sentences.
+- **Evidence**: each supporting fact with its source (file:line, document or message link,
+  query) exactly as the context gives it.
+- **Confidence**: high, medium or low, and what would change it.
+- **NEED**: what you would need to answer better, as concrete retrieval requests, or "None".
+"""
+
+
+def fail(code, message):
+    print(f"doctrine-external: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def read(path, label):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError as e:
+        fail(2, f"cannot read {label} {path}: {e.strerror}")
+
+
+def critic_body():
+    text = read(os.path.join(ROOT, "agents", "critic.md"), "critic instructions")
+    parts = text.split("---", 2)
+    return parts[2].strip() if text.startswith("---") and len(parts) == 3 else text
+
+
+def skill(name):
+    path = name if os.sep in name or name.endswith(".md") else \
+        os.path.join(ROOT, "skills", name.split(":")[-1], "SKILL.md")
+    return read(path, "profile")
+
+
+def positive(text):
+    value = float(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("must be above 0")
+    return value
+
+
+def parse_model(raw):
+    m = re.fullmatch(r"(openrouter|openai|codex)/([\w.:-]+(?:/[\w.:-]+)?)", raw.strip())
+    if not m or (m.group(1) != "openrouter" and "/" in m.group(2)):
+        fail(2, f"bad model id: {raw} (want openrouter/<vendor>/<model>, openai/<model> or codex/<model>)")
+    return m.group(1), m.group(2)
+
+
+def http_call(provider, model, system, user, timeout, attempts=3):
+    env_key, url = PROVIDERS[provider]
+    key = os.environ.get(env_key, "")
+    payload = {"model": model, "messages": [{"role": "system", "content": system},
+                                            {"role": "user", "content": user}]}
+    if provider == "openrouter":
+        payload.update({"usage": {"include": True}, "transforms": []})
+    body = json.dumps(payload).encode()
+    last = None
+    for attempt in range(attempts):
+        req = urllib.request.Request(url, data=body, method="POST", headers={
+            "Authorization": f"Bearer {key}", "Content-Type": "application/json",
+            "X-Title": "delivery-doctrine"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+                break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode("utf-8", "replace").replace(key, "***")[:300]
+            last = (4, f"HTTP {e.code} from {provider}: {detail.strip()}")
+            if e.code not in (429, 500, 502, 503, 504):
+                fail(*last)
+        except (TimeoutError, OSError, http.client.HTTPException) as e:
+            if isinstance(e, TimeoutError) or "timed out" in str(e):
+                fail(5, f"no answer within {timeout:g} s")
+            last = (4, f"cannot reach {provider}: {e}")
+        except json.JSONDecodeError:
+            fail(6, f"{provider} returned something that is not JSON")
+        if attempt + 1 < attempts:
+            time.sleep(float(os.environ.get("DOCTRINE_REVIEW_BACKOFF", "5")) * (attempt + 1))
+    else:
+        fail(*last)
+    if isinstance(data, dict) and data.get("error") and not data.get("choices"):
+        fail(4, f"{provider} error: {json.dumps(data['error']).replace(key, '***')[:300]}")
+    try:
+        choice = data["choices"][0]
+        text = (choice["message"].get("content") or "").strip()
+    except (KeyError, IndexError, TypeError):
+        choice, text = {}, ""
+    if not text:
+        fail(6, f"empty answer from {model}: {json.dumps(data)[:300]}")
+    usage = data.get("usage") or {}
+    cost = usage.get("cost")
+    note = (f"{usage.get('prompt_tokens', '?')} in, {usage.get('completion_tokens', '?')} out"
+            + (f", ${cost:.4f}" if isinstance(cost, (int, float)) else ""))
+    return text, choice.get("finish_reason") == "length", note
+
+
+def toml_value(v):
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{json.dumps(str(k), ensure_ascii=False)} = {toml_value(x)}" for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "[" + ", ".join(toml_value(x) for x in v) + "]"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return json.dumps(str(v), ensure_ascii=False)
+
+
+def mcp_overrides(specs):
+    """Codex -c overrides for the named servers only (run with --ignore-user-config, so nothing
+    else from config.toml loads), the env names they need kept, and their env values. Values of
+    a server's `env` table go into the process environment, never onto the command line.
+    `-c` is marked deprecated in codex 0.177 but still applied; its replacement would be
+    editing config.toml, which this avoids."""
+    if not specs:
+        return [], set(), {}
+    home = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+    try:
+        with open(os.path.join(home, "config.toml"), "rb") as f:
+            servers = tomllib.load(f).get("mcp_servers", {})
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        fail(2, f"cannot read the MCP servers in {home}/config.toml: {e}")
+    out, keep, extra = [], set(), {}
+    for spec in specs:
+        name, _, tools = spec.partition(":")
+        if not re.fullmatch(r"[\w-]+", name):
+            fail(2, f"bad MCP server name: {name!r}")
+        server = servers.get(name)
+        if not isinstance(server, dict):
+            fail(2, f"no MCP server {name!r} in {home}/config.toml")
+        if "url" not in server and "command" not in server:
+            fail(2, f"MCP server {name!r} has neither url nor command")
+        conf = {k: v for k, v in server.items() if k not in ("enabled", "env")}
+        env = server.get("env") or {}
+        if env:
+            extra.update({str(k): str(v) for k, v in env.items()})
+            conf["env_vars"] = sorted(set(conf.get("env_vars", [])) | set(map(str, env)))
+        listed = [t.strip() for t in tools.split(",") if t.strip()]
+        if listed:
+            conf["enabled_tools"] = listed
+        keep |= set(map(str, conf.get("env_vars", [])))
+        keep |= {str(conf["bearer_token_env_var"])} if conf.get("bearer_token_env_var") else set()
+        keep |= set(map(str, (conf.get("env_http_headers") or {}).values()))
+        out += [f"mcp_servers.{name}.{k}={toml_value(v)}" for k, v in conf.items()]
+    return [arg for item in out for arg in ("-c", item)], keep, extra
+
+
+def codex_call(model, system, user, timeout, workdir, mcp, keep, extra):
+    with tempfile.TemporaryDirectory() as tmp:
+        last = os.path.join(tmp, "last.md")
+        cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec", "-m", model, "-s", "read-only",
+               "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
+               "-o", last] + mcp + ["-"]
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") or k in keep}
+        env.update(extra)
+        try:
+            proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    text=True, env=env, start_new_session=True)
+        except FileNotFoundError:
+            fail(3, "codex is not installed; the run is skipped")
+        try:
+            out, err = proc.communicate(system + "\n\n" + user, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            proc.wait()
+            fail(5, f"no answer within {timeout:g} s")
+        if proc.returncode != 0:
+            fail(4, f"codex exited {proc.returncode}: {(err or out).strip()[-300:]}")
+        text = open(last, encoding="utf-8", errors="replace").read().strip() if os.path.exists(last) else ""
+    if not text:
+        fail(6, f"empty answer from codex/{model}")
+    return text, False, "Codex plan"
+
+
+def main():
+    p = argparse.ArgumentParser(prog="doctrine-external", description="Send work to a non-Claude model.")
+    sub = p.add_subparsers(dest="mode", required=True)
+    for mode in ("review", "ask"):
+        s = sub.add_parser(mode)
+        s.add_argument("--model", required=True, help="openrouter/<vendor>/<model>, openai/<model> or codex/<model>")
+        s.add_argument("--profile", action="append", default=[], help="a skill by name (go-style) or path (repeatable)")
+        s.add_argument("--timeout", type=positive, default=600,
+                       help="seconds per attempt (default 600; HTTP retries up to 3 attempts)")
+        s.add_argument("--max-bytes", type=int, default=1_000_000, help="refuse a larger prompt (default 1000000)")
+        s.add_argument("--dir", default=".", help="folder a codex run may read (default: here)")
+        s.add_argument("--out", help="also write the answer here")
+        if mode == "review":
+            s.add_argument("package", help="review package written by review-package")
+            s.add_argument("--slice", required=True, help="the slice file")
+            s.add_argument("--report", help="the implementer's report")
+        else:
+            s.add_argument("--question", required=True, help="the question, or @file")
+            s.add_argument("--context", action="append", default=[], help="a retrieval file (repeatable)")
+            s.add_argument("--mcp", action="append", default=[],
+                           help="codex/ only: an MCP server from ~/.codex/config.toml (loaded even if disabled there), "
+                                "optionally :tool,tool to allow only those")
+    a = p.parse_args()
+
+    provider, model = parse_model(a.model)
+    if a.out and not os.path.isdir(os.path.dirname(os.path.abspath(a.out))):
+        fail(2, f"--out directory does not exist: {os.path.dirname(os.path.abspath(a.out))}")
+    if not os.path.isdir(a.dir):
+        fail(2, f"--dir is not a directory: {a.dir}")
+    env_key = PROVIDERS[provider][0]
+    if env_key and not os.environ.get(env_key):
+        fail(3, f"{env_key} is not set; the run is skipped")
+    specs = getattr(a, "mcp", [])
+    if specs and provider != "codex":
+        fail(2, "--mcp needs a codex/ model")
+    mcp, keep, extra = mcp_overrides(specs)
+    mcp_note = MCP_NOTE.format(names=", ".join(s.partition(":")[0] for s in specs)) if specs else ""
+    tools = CODEX_TOOLS.format(dir=os.path.abspath(a.dir), mcp=mcp_note) if provider == "codex" else NO_TOOLS
+
+    if a.mode == "review":
+        system = REVIEW.format(tools=tools) + "\n" + critic_body()
+        sections = [("Slice file", read(a.slice, "slice file"))]
+        if a.report:
+            sections.append(("Implementer's report", read(a.report, "report")))
+        names = ["test-first", "ddd-hexagonal-reviewer"] + a.profile
+    else:
+        gather = ("Gather the facts you need yourself with the files and tools above; any context "
+                  "below was gathered earlier, with its sources." if specs else
+                  "The context below was gathered for you by a retrieval step: facts with their sources "
+                  "(files, documents, messages, query results). Judge from it; do not invent facts it lacks.")
+        system = ASK.format(tools=tools, gather=gather)
+        question = read(a.question[1:], "question") if a.question.startswith("@") else a.question
+        sections = [("Question", question)]
+        sections += [(f"Context: {os.path.basename(c)}", read(c, "context")) for c in a.context]
+        names = a.profile
+    sections += [(f"Profile: {n}", skill(n)) for n in names]
+    if a.mode == "review":
+        sections.append(("Review package", read(a.package, "review package")))
+    user = "\n\n".join(f"# {title}\n\n{text}" for title, text in sections)
+    size = len(user.encode()) + len(system.encode())
+    if size > a.max_bytes:
+        fail(2, f"prompt is {size} bytes, over --max-bytes {a.max_bytes}; keep this one on Claude")
+
+    began = time.monotonic()
+    if provider == "codex":
+        text, cut, note = codex_call(model, system, user, a.timeout, a.dir, mcp, keep, extra)
+    else:
+        text, cut, note = http_call(provider, model, system, user, a.timeout)
+    if cut:
+        text += "\n\n[TRUNCATED: the model hit its output limit; parts may be missing]"
+    tail = f"[{a.mode} by {provider}/{model}: {note}, {time.monotonic() - began:.0f} s]"
+    print(text)
+    print()
+    print(tail)
+    if a.out:
+        try:
+            with open(a.out, "w", encoding="utf-8") as f:
+                f.write(text + "\n\n" + tail + "\n")
+        except OSError as e:
+            print(f"doctrine-external: could not write {a.out}: {e.strerror}", file=sys.stderr)
+
+
+main()
+PY

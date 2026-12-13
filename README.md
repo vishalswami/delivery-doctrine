@@ -84,6 +84,7 @@ can (for example `/delivery-doctrine:grill-fast`) to jump straight to a step.
 | | `close-out` | After launch: consolidate, delete build notes, fact-check the docs |
 | **Review** | `ddd-hexagonal-reviewer` | Is the architecture right-sized, and does it fit the codebase's existing conventions? |
 | | `review-feedback` | Acting on critic, reviewer and bot comments; replying and resolving threads |
+| | `external-models` | A non-Claude second reviewer beside the critic, and research analysed by a non-Claude model from facts Claude gathered (OpenRouter, OpenAI or Codex) |
 | **Present** | `narration-cue-map` | Keeps a live demo free of dead air while agents run |
 | **Support** | `diagnose` | Why a session skipped a step: reads the `doctrine-diagnose` report against the doctrine, explains the likely cause, offers a scrubbed bundle for a bug report |
 
@@ -122,6 +123,7 @@ the main session.
 |---|---|
 | `build-scratch` | Prints the orchestrating session's git-ignored scratch folder |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
+| `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
 | `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check, conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
 | `doctrine-diagnose` | Reports what the doctrine did in a session: gear, skills loaded and never loaded, subagents, guard denials, likely misses. `--bundle <file>` writes a scrubbed copy, with no message text, file contents or command text, to attach to a public issue |
 
@@ -160,14 +162,29 @@ doctrine's three model tiers to the models you have, and can go finer:
 | `fast` | Lookups only (search, read a file, fetch a page) | haiku |
 | `domain`, `review`, `mechanical`, `analysis`, `retrieval` | One kind of task | its tier |
 | `implementer`, `critic`, `plan-critic` | One agent | its task's tier |
+| `second-reviewer` | Non-Claude models that review each critic-reviewed slice next to the critic; comma-separated, `off` to turn it off | off |
 
 ```markdown
 ## Models
 - critic: fable
 - mechanical: opus
+- second-reviewer: codex/gpt-6.3-astra
+- analysis: openrouter/google/gemini-4-neon
 ```
 
 Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a kind of task, which beats a tier.
+
+`second-reviewer` and `analysis` also take non-Claude ids: `openrouter/<vendor>/<model>`
+(ids from openrouter.ai/models; `OPENROUTER_API_KEY`), `openai/<model>` (`OPENAI_API_KEY`) or
+`codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
+completions). Keys stay in your shell environment. Codex's read-only sandbox can read the whole
+machine, though it is told to stay in the slice's folder. With `analysis` set,
+research splits: a Claude subagent gathers facts with its tools (code, MCP servers, documents,
+read-only queries) and the chosen model judges them. A `codex/` analyst with `analysis-mcp`
+needs no split: it reads the repo and calls the MCP tools you list (from your Codex config)
+itself. The ledger and the wave gate summary
+record what each model found, kept and cost, so you can compare models on your own code. Rules:
+`external-models`.
 
 ### House conventions
 
@@ -201,7 +218,7 @@ while keeping edits gated, in `~/.claude/settings.json`:
   "permissions": {
     "allow": ["Read", "Grep", "Glob", "Task", "TodoWrite", "WebFetch", "WebSearch",
               "Bash(build-scratch *)", "Bash(review-package *)",
-              "Bash(doctrine-wait-pr *)"],
+              "Bash(doctrine-wait-pr *)", "Bash(doctrine-external *)"],
     "ask": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
   }
 }
@@ -289,7 +306,9 @@ when a person has read and stands behind every line.
    `tests/fixtures/` are synthetic; never commit a real transcript.
 6. If you touch `bin/doctrine-wait-pr`, run `python3 -I tests/wait_pr.py`. It replays scripted
    PR states through a fake `gh`.
-7. Open a pull request that says what changed and why.
+7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
+   through a local fake of the chat APIs and a fake `codex`.
+8. Open a pull request that says what changed and why.
 
 ### Releasing (maintainer)
 

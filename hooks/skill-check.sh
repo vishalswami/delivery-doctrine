@@ -6,7 +6,7 @@
 export HOOK_INPUT="$(cat)"
 [ "${DOCTRINE_SKILL_CHECK:-1}" = "0" ] && exit 0
 python3 -I - <<'PY' 2>/dev/null
-import json, os
+import json, os, re
 
 ALWAYS = [
     ("grill-fast", "a new feature or plan to agree first, greenfield"),
@@ -29,11 +29,46 @@ BY_LANGUAGE = [
 ]
 
 
+EXTERNAL = re.compile(r"^\s*[-*]\s*(second-reviewer|analysis)\s*:\s*(openrouter|openai|codex)/", re.M)
+
+
+def roots(cwd):
+    import subprocess
+    found = []
+    for args in (["rev-parse", "--show-toplevel"], ["worktree", "list", "--porcelain"]):
+        try:
+            out = subprocess.run(["git", "-C", cwd] + args, capture_output=True, text=True, timeout=5).stdout
+        except Exception:
+            continue
+        line = out.splitlines()[0] if out else ""
+        path = line[len("worktree "):] if line.startswith("worktree ") else line
+        if path and path not in found:
+            found.append(path)
+    return found or [cwd]
+
+
+def names_external_model(cwd):
+    paths = [os.path.expanduser("~/.claude/delivery-doctrine.md")]
+    for root in roots(cwd):
+        paths += [os.path.join(root, ".claude", "delivery-doctrine.md"),
+                  os.path.join(root, ".claude", "delivery-doctrine.local.md")]
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if EXTERNAL.search(f.read(65536)):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
 def candidates(cwd):
     found = list(ALWAYS)
     for markers, skills in BY_LANGUAGE:
         if any(os.path.exists(os.path.join(cwd, m)) for m in markers):
             found += skills
+    if names_external_model(cwd):
+        found.append(("external-models", "a review or research question a non-Claude model in the profile takes"))
     return found
 
 

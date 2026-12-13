@@ -15,7 +15,7 @@ Interview me relentlessly about every aspect of this plan until we reach a share
 
 Ask the questions one at a time, waiting for feedback on each question before continuing.
 
-If a question can be answered by exploring the codebase, explore the codebase instead of asking. Two or three reads you do yourself; anything more goes to one subagent, dispatched with `model` for its task kind (retrieval to find and read, analysis when it must judge), asked for the conclusion with file:line references, not the files. Your context is for the grill.
+If a question can be answered by exploring the codebase, explore the codebase instead of asking. Two or three reads you do yourself; anything more goes to one subagent, dispatched with `model` for its task kind (retrieval to find and read, analysis when it must judge), asked for the conclusion with file:line references, not the files (with `analysis` set to a non-Claude model, `delivery-doctrine:external-models` splits it). Your context is for the grill.
 
 Read the base, not whatever is checked out, and name it with its short sha in your first message. The session may sit in an old worktree or on someone's branch, and a stale read turns into an assumption the grill then defends. `git fetch` first (if it fails, say the base may be stale). The base is `origin/<default>` (`git symbolic-ref --short refs/remotes/origin/HEAD`; with no remote, the local default branch) unless the user names another: a branch the plan stacks on, or the checkout itself when its uncommitted work is the plan's subject (read in place; say HEAD and dirty).
 
