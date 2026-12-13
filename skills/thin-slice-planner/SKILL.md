@@ -8,11 +8,10 @@ description: Use after requirements are locked to turn a spec and acceptance tes
 
 # Thin-Slice Planner
 
-Turn locked requirements + acceptance tests into thin vertical slices, grouped into
-waves. A wave is a set of slices built and merged in parallel, one PR each; the next
-wave starts only when the whole wave is on main. Narrow slices keep review easy; few
-waves keep delivery fast. This skill owns gate 2: the wave plan is agreed before any
-code is written.
+Turn locked requirements + acceptance tests into thin vertical slices, grouped into waves. A
+wave is a set of slices built and merged in parallel, one PR each; the next wave starts only
+when the whole wave is on main. Narrow slices keep review easy; few waves keep delivery fast.
+This skill owns gate 2: the wave plan is agreed before any code is written.
 
 Input usually comes from `delivery-doctrine:grill-fast` (requirements, canonical terms, domain
 shape, acceptance behaviors — the plan). It works from any spec with the same pieces.
@@ -87,9 +86,10 @@ most they share is a contract pinned in this plan, which the consumer builds aga
 
 Where it is written: the spec folder (the repository profile names it; otherwise
 `docs/specs/<date>-<feature>/`). The wave table, MVP vertical and deferrals go in
-`slices.md`, each slice in `slices/<N>-<name>.md`. plan.md, design.md and deferred.md
-carry the agreed requirements and design from Gate 1; the slice files are build notes
-that close-out removes.
+`slices.md`, each slice in `slices/<N>-<name>.md`. On brownfield, read the code at the base
+the grill named; slices.md opens with its path (relative to the root, or `in place`) and sha.
+plan.md, design.md and deferred.md carry the Gate 1 requirements and design; the slice files
+are build notes that close-out removes.
 
 ## Steps (optional)
 Only for a mechanical slice (a standard-tier dispatch) or a live session that wants a
@@ -103,11 +103,11 @@ In low gear (`delivery-doctrine:fast-path`), skip the wave plan: emit only the w
 skeleton (one, at most two slices, serial), and no MVP/deferrals section. JIT still applies.
 
 ## Plan-critic (full gear, not demos)
-Before Gate 2, dispatch the `plan-critic` agent — a fresh context that did NOT write
-the plan — to check it against the actual problem statement: coverage misses, drift, false
-dependencies, collisions and interface mismatches between wave-mates, and defects the plan
-mandates. Fold its findings in before presenting Gate 2. Skip in low gear and in
-live/presented sessions — there the deliberate slice-walk at Gate 2 is the safeguard.
+Before Gate 2, dispatch the `plan-critic` agent (a fresh context that did NOT write the plan,
+given the base path from slices.md on brownfield) to check it against the actual problem
+statement: coverage misses, drift, false dependencies, collisions and interface mismatches
+between wave-mates, and defects the plan mandates. Fold its findings in before Gate 2. Skip
+in low gear and live/presented sessions: there the slice-walk at Gate 2 is the safeguard.
 
 ## Gate 2 — wave plan agreed
 Stop. Present the wave table, each slice, the MVP vertical, and the deferrals. Wait for

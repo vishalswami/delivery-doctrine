@@ -62,8 +62,8 @@ A slice is not done until its PR merges on the user's go-ahead at the wave gate.
 full critic loop for the one or two slices with real architectural weight; own-eyes or
 a light pass on the rest.
 - Once the user says the feature is live, close out: what the slice files hold that plan.md,
-  design.md and deferred.md lack moves there, the slice files are deleted, the three docs are
-  fact-checked, deduplicated and tightened, and each touched bounded context's context file
+  design.md and deferred.md lack moves there, the slice files go, the three docs keep only
+  what is true now (history stays in git), and each touched bounded context's context file
   (AGENTS.md or CLAUDE.md) is updated. Depth: `delivery-doctrine:close-out`.
 - Critic loop is iteration-based, convergence-gated, tiered by slice weight (hard cap 3
   passes, 3 lenses). The lead keeps a ledger in the build scratch dir; after compaction it and

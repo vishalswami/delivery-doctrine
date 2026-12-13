@@ -10,7 +10,9 @@ plan against the actual problem statement (and the codebase, if brownfield). You
 fresh eyes: you did not write this plan and you do not defend it.
 
 ## Inputs
-- The actual problem statement (ground truth); the codebase too if brownfield.
+- The actual problem statement (ground truth); the codebase too if brownfield, read at the
+  base path the brief gives (the one the grill read), even when the session's checkout is
+  elsewhere.
 - The wave plan (slices, dependencies, waves) + acceptance behaviors produced by the planner.
 
 ## Check

@@ -9,15 +9,16 @@ description: Use when the user says a full-gear feature is live. Consolidates th
 # Close-out
 
 Slice files are build notes. Once the feature is live they are deleted, and the three
-lasting docs are left accurate, without repetition, and short. Trigger: the user says
-the feature is live; never run it unprompted.
+lasting docs are left accurate, without repetition, and short. Every line in them passes one
+test: it is true now and helps a reader of the live system. How the build went (what was
+planned, what ran once, which PR did what) is history; git and the PRs keep it. Trigger: the
+user says the feature is live; never run it unprompted.
 
 ## The three docs
-- **plan.md**: what shipped. Each slice by its stable number with its PR link, and a
-  Status line saying what is live and what is not. Where the build departed from the
-  plan, say so in one line (planned X, built Y, because Z).
+- **plan.md**: a Status line (what is live, what is not) and the requirements, stated as
+  current behavior. No slice numbers, PR links, departures, run logs or check lists.
 - **design.md**: how it works now: decisions, constraints, verified facts, how to run
-  and operate it.
+  and operate it. A departure from the plan becomes the current fact here, or nothing.
 - **deferred.md**: what was not built, each with where it would slot in and any open
   question.
 
@@ -26,18 +27,20 @@ the feature is live; never run it unprompted.
    already there. Move only what the docs lack and still matters after launch: a
    decision, a constraint, a verified fact, a deferral, an operational step. Copy
    nothing by default. Drop one-off build steps (a slice's manual test plan, its "done
-   when"), branch names and the wave table's merge order. Slice numbers stay as they
-   were; other documents cite them.
+   when", a check list from the build, even one that sat in plan.md), slice numbers, PR
+   links, branch names, the wave table's merge order and one-off runs.
 2. **Unshipped work.** A slice that never merged, or went to another project, goes into
    deferred.md, or into the receiving spec with a pointer left behind.
 3. **Delete.** `git rm -r` slices/ and slices.md. Search the repository for links to them
    and point each at the doc that now holds the fact. Other files in the folder (grill
    logs, research) stay. Remove the build's git-ignored scratch dir too (ledger, review
-   packages): `rm -r` the path that `build-scratch <spec-folder>` prints.
+   packages): `rm -r` the path that `build-scratch <spec-folder>` prints, then
+   `git worktree prune`.
 4. **Fact-check, deduplicate, tighten.** Check every claim in the three docs against the
-   merged code and the PRs, and correct it to what was built. Say each fact once, in the
-   doc it belongs to; replace repeats with a pointer or delete them. Cut anything that no
-   longer helps a reader of the live system.
+   merged code and the PRs, and correct it to what was built. Say each fact once, in the doc
+   it belongs to; replace repeats with a pointer or delete them. Cut anything that no longer
+   helps a reader of the live system. `grep -nE '\bS[0-9]+\b|#[0-9]+|planned'` on the
+   three docs finds history left behind.
 5. **Update the context files.** For each bounded context the feature touched, update its
    context file (shape and file choice: grill-brownfield's CONTEXT-FILE.md; create it if
    missing): the feature's line under Features (live, spec path in backticks), the domain
@@ -51,10 +54,10 @@ the feature is live; never run it unprompted.
    deferred.md under 100. Over budget, cut, and move depth down (context file →
    design.md), never up. If the context file as a whole is past 200 lines, propose a trim
    in the PR and apply it only on the user's yes. Budgets in the repository profile win.
-7. **Verify.** A fresh reviewer checks the three docs against the code and the deleted
-   slice files (from git history): nothing that mattered lost, nothing stale, nothing
-   said twice; the context files true and within budget. Fix its findings; at most two
-   review rounds.
+7. **Verify.** A fresh reviewer, given the test above, checks the three docs against the code
+   and the deleted slice files (from git history): no fact of the live system lost, no history
+   kept, nothing stale, nothing said twice; the context files true and within budget. Fix its
+   findings; at most two review rounds.
 8. **Ship.** One docs PR, merged on the same rule as a wave: the user's go-ahead,
    mergeable under the house rules, every review thread resolved.
 

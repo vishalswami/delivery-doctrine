@@ -58,7 +58,7 @@ State what changed and where, or why the code stands and the evidence:
 announcing agreement: the reply is a fact a reader can check.
 
 On a PR, reply inside the comment's thread, never as a new top-level comment, then resolve
-the thread; the wave gate needs every thread resolved.
+the thread; the merge needs every thread resolved.
 ```
 gh api repos/{owner}/{repo}/pulls/<pr>/comments/<comment-id>/replies -f body='Fixed in 3f2a1c9: ...'
 gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved path comments(first:1){nodes{databaseId body}}}}}}}' -F o='{owner}' -F r='{repo}' -F n=<pr>
@@ -66,7 +66,9 @@ gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t
 ```
 The first query maps each thread id to its first comment's `databaseId`, the id the reply
 call takes. A fixed thread is resolved at once. A thread you pushed back on is resolved when
-the reviewer accepts the reasoning, or by the user's ruling at the wave gate.
+the reviewer accepts the reasoning, or by the user's ruling (at the wave gate, or in the
+follow-up that names the PR).
+
 
 ## Who acts
 In the per-wave loop the lead triages a PR's comments and resumes the slice's implementer
