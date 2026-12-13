@@ -3,6 +3,12 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.7.2
+
+- A model id may end in `@<effort>` (none, minimal, low, medium, high, xhigh), sent as the model's
+  reasoning effort. `codex/` runs default to medium: they skip the user's Codex config, and without
+  an effort Codex used none.
+
 ## 0.7.1
 
 - `doctrine-external ask --mcp` refuses a server without a tool list (given as `server:tool,tool` or
