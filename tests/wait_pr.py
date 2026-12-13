@@ -154,9 +154,21 @@ def main():
                 elapsed = time.monotonic() - began
                 if done.stdout.strip() != "#12 MERGED" or (elapsed >= 2.0) != slow:
                     failures.append(f"quota {rate} left: took {elapsed:.1f}s, expected {'at least' if slow else 'under'} 2s; out={done.stdout.strip()!r}")
+        with tempfile.TemporaryDirectory(dir=root) as case:
+            path = os.path.join(case, "script.json")
+            with open(path, "w") as f:
+                json.dump({"12": [dict(PENDING, _rate=100)]}, f)
+            env = {"PATH": bindir + os.pathsep + os.environ["PATH"], "FAKE_GH_SCRIPT": path,
+                   "FAKE_GH_DIR": case, "HOME": case}
+            began = time.monotonic()
+            done = subprocess.run(["bash", SCRIPT, "--interval", "1", "--max", "0.03", "12"], capture_output=True,
+                                  text=True, env=env, timeout=30)
+            elapsed = time.monotonic() - began
+            if done.returncode != 3 or elapsed >= 5:
+                failures.append(f"low quota past --max: exit {done.returncode} after {elapsed:.1f}s, expected 3 before 5s")
     for failure in failures:
         print(failure)
-    print(f"{len(CASES) + 3} cases, {len(failures)} failures")
+    print(f"{len(CASES) + 4} cases, {len(failures)} failures")
     sys.exit(1 if failures else 0)
 
 

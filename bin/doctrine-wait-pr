@@ -234,7 +234,8 @@ def main():
             print(f"TIMEOUT after {a.max:g} min; still waiting: {waiting or 'no answer from gh'}")
             sys.exit(3)
         low = any(s.get("rate_left") is not None and s["rate_left"] < LOW_QUOTA for s in last.values())
-        time.sleep(a.interval * (4 if low else 1))
+        left = a.max * 60 - (time.monotonic() - start)
+        time.sleep(max(0, min(a.interval * (4 if low else 1), left)))
 
 
 main()
