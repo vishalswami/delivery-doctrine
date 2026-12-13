@@ -3,6 +3,22 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.7.0
+
+- **Non-Claude models, from Claude Code.** A profile's `## Models` can name `openrouter/<vendor>/<model>`,
+  `openai/<model>` or `codex/<model>` (the user's Codex login) for two jobs; the new `external-models`
+  skill holds the rules and `bin/doctrine-external` runs them. Keys stay in the environment.
+  - `second-reviewer`: reviews each critic-reviewed slice beside the critic, with the critic's
+    instructions. The lead merges both into one findings list tagged by source; the ledger and the
+    wave gate record what each model found, kept and cost, so models can be compared.
+  - `analysis`: with a non-Claude model, research splits: a Claude subagent gathers facts with every
+    tool it has (code, MCP servers, documents, read-only queries) and the chosen model judges them.
+    With Claude (the default) nothing changes. A `codex/` analyst can instead research itself through
+    the MCP servers and tools `analysis-mcp` names from the user's Codex config.
+  - Codex runs read-only, without the user's Codex config (no MCP servers unless named) and with API
+    keys removed from its environment.
+- `doctrine-wait-pr` no longer sleeps past `--max` while the GitHub quota is low.
+
 ## 0.6.4
 
 - **The brownfield grill reads the latest base.** It fetches, names the base and its sha in its
