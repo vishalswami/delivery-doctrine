@@ -82,4 +82,5 @@ Ledger, one line per run: `S3 second review: <id> <verdict>, <n> findings, <k> k
 <cost>` or `research <topic>: <id>, <confidence>, <rounds> rounds, <k> of 2 references held, <cost>`.
 The wave gate's Observations give one line per model: findings raised and kept, kept ones the
 critic missed, research answers that held, cost. That is how the user compares models and tunes
-the settings.
+the settings. The wave gate's PR list marks each PR `second review: <id>[, <id>]` or
+`no second review`, so the user can see which PRs no outside model has read.

@@ -3,6 +3,12 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.7.3
+
+- With a `second-reviewer` set, the wave gate's PR list marks each PR
+  `second review: <id>[, <id>]` or `no second review`, so the user can see which PRs no outside
+  model has read.
+
 ## 0.7.2
 
 - A model id may end in `@<effort>` (none, minimal, low, medium, high, xhigh), sent as the model's
