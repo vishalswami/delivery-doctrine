@@ -173,7 +173,7 @@ esac
 
         def codex_shape():
             args, stdin = open(cargs).read(), open(cstdin).read()
-            problems = [] if "-m gpt-6.3-astra -s read-only -C " + root in args and "--ephemeral" in args and "--ignore-user-config" in args else [f"args {args!r}"]
+            problems = [] if '-m gpt-6.3-astra -c model_reasoning_effort="medium" -s read-only -C ' + root in args and "--ephemeral" in args and "--ignore-user-config" in args else [f"args {args!r}"]
             if "read-only sandbox, working in " + root not in stdin or "+func Reserve" not in stdin or "## Stage 1" not in stdin:
                 problems.append("codex prompt lacks sandbox note, package or critic body")
             if open(cargs + ".keys").read().strip() != "0":
@@ -284,6 +284,18 @@ esac
         case("--mcp bad name", mask + ["--mcp", "a b"], 2, [], ["bad MCP server name"], extra_env=menv)
         case("--mcp without a codex config", mask + ["--mcp", "docs-mcp"], 2, [], ["cannot read the MCP servers"],
              extra_env=dict(cenv, CODEX_HOME=os.path.join(root, "no-home")))
+        case("codex @high effort", ["review", files["package"], "--model", "codex/gpt-6.3-astra@high", "--slice",
+             files["slice"], "--dir", root], 0, ["codex/gpt-6.3-astra@high"], extra_env=cenv,
+             check=lambda: [] if 'model_reasoning_effort="high"' in open(cargs).read() else ["effort not passed"])
+        case("openrouter @low effort", base[:3] + ["openrouter/google/gemini-4-neon@low"] + base[4:], 0, [REVIEW],
+             check=lambda: [] if Fake.seen and Fake.seen[0]["body"].get("reasoning") == {"effort": "low"} else ["no reasoning"])
+        case("openai @medium effort", ["review", files["package"], "--model", "openai/gpt-6.3-astra@medium", "--slice",
+             files["slice"]], 0, [REVIEW],
+             check=lambda: [] if Fake.seen and Fake.seen[0]["body"].get("reasoning_effort") == "medium" else ["no effort"])
+        case("openrouter without effort sends none", base, 0, [REVIEW],
+             check=lambda: ["reasoning sent"] if "reasoning" in Fake.seen[0]["body"] else [])
+        case("bad effort", base[:3] + ["codex/x@turbo"] + base[4:], 2, [], ["bad reasoning effort"])
+        case("odd effort text still names the effort", base[:3] + ["codex/x@x-high"] + base[4:], 2, [], ["bad reasoning effort"])
         cases = len(counted)
     server.shutdown()
     for failure in failures:

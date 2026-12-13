@@ -10,6 +10,8 @@
 #                                login; its user config (MCP servers, providers) is not loaded, it
 #                                gets an allowlisted environment (add names with DOCTRINE_CODEX_ENV=A,B),
 #                                and its shell only the core one
+# Any id may end in @<effort> (none, minimal, low, medium, high, xhigh): the model's reasoning
+# effort. codex/ defaults to medium, since its user config (and any effort set there) is skipped.
 # Keys come from the environment only and are never printed.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -88,18 +90,31 @@ def positive(text):
     return value
 
 
+EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
+
+
 def parse_model(raw):
-    m = re.fullmatch(r"(openrouter|openai|codex)/([\w.:-]+(?:/[\w.:-]+)?)", raw.strip())
+    m = re.fullmatch(r"(openrouter|openai|codex)/([\w.:-]+(?:/[\w.:-]+)?)(?:@([^/@]+))?", raw.strip())
     if not m or (m.group(1) != "openrouter" and "/" in m.group(2)):
-        fail(2, f"bad model id: {raw} (want openrouter/<vendor>/<model>, openai/<model> or codex/<model>)")
-    return m.group(1), m.group(2)
+        fail(2, f"bad model id: {raw} (want openrouter/<vendor>/<model>, openai/<model> or codex/<model>,"
+                " optionally @<effort>)")
+    effort = m.group(3)
+    if effort and effort not in EFFORTS:
+        fail(2, f"bad reasoning effort @{effort} (want one of {', '.join(EFFORTS)})")
+    if m.group(1) == "codex" and not effort:
+        effort = "medium"
+    return m.group(1), m.group(2), effort
 
 
-def http_call(provider, model, system, user, timeout, attempts=3):
+def http_call(provider, model, effort, system, user, timeout, attempts=3):
     env_key, url = PROVIDERS[provider]
     key = os.environ.get(env_key, "")
     payload = {"model": model, "messages": [{"role": "system", "content": system},
                                             {"role": "user", "content": user}]}
+    if effort and provider == "openrouter":
+        payload["reasoning"] = {"effort": effort}
+    elif effort:
+        payload["reasoning_effort"] = effort
     if provider == "openrouter":
         payload.update({"usage": {"include": True}, "transforms": []})
     body = json.dumps(payload).encode()
@@ -203,10 +218,10 @@ def mcp_overrides(specs):
     return [arg for item in out for arg in ("-c", item)], keep, extra
 
 
-def codex_call(model, system, user, timeout, workdir, mcp, keep, extra):
+def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
     with tempfile.TemporaryDirectory() as tmp:
         last = os.path.join(tmp, "last.md")
-        cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec", "-m", model, "-s", "read-only",
+        cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec", "-m", model, "-c", f'model_reasoning_effort="{effort}"', "-s", "read-only",
                "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
                "-c", 'shell_environment_policy.inherit="core"', "-o", last] + mcp + ["-"]
         allow = ENV_ALLOW | keep | {n.strip() for n in os.environ.get("DOCTRINE_CODEX_ENV", "").split(",") if n.strip()}
@@ -258,7 +273,7 @@ def main():
                                 "(or enabled_tools set there); only those tools load")
     a = p.parse_args()
 
-    provider, model = parse_model(a.model)
+    provider, model, effort = parse_model(a.model)
     if a.out and not os.path.isdir(os.path.dirname(os.path.abspath(a.out))):
         fail(2, f"--out directory does not exist: {os.path.dirname(os.path.abspath(a.out))}")
     if not os.path.isdir(a.dir):
@@ -299,12 +314,12 @@ def main():
 
     began = time.monotonic()
     if provider == "codex":
-        text, cut, note = codex_call(model, system, user, a.timeout, a.dir, mcp, keep, extra)
+        text, cut, note = codex_call(model, effort, system, user, a.timeout, a.dir, mcp, keep, extra)
     else:
-        text, cut, note = http_call(provider, model, system, user, a.timeout)
+        text, cut, note = http_call(provider, model, effort, system, user, a.timeout)
     if cut:
         text += "\n\n[TRUNCATED: the model hit its output limit; parts may be missing]"
-    tail = f"[{a.mode} by {provider}/{model}: {note}, {time.monotonic() - began:.0f} s]"
+    tail = f"[{a.mode} by {provider}/{model}{'@' + effort if effort else ''}: {note}, {time.monotonic() - began:.0f} s]"
     print(text)
     print()
     print(tail)

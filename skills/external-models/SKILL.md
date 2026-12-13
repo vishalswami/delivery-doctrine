@@ -31,8 +31,11 @@ Ids name the provider: `openrouter/<vendor>/<model>` (key `OPENROUTER_API_KEY`, 
 plan quota; runs `codex exec` read-only in `--dir`, without the user's Codex config, so no
 MCP servers unless `analysis-mcp` names them, an allowlisted environment, and only the core
 environment for its own shell commands).
-`openai/` uses chat completions; codex-family models go through `codex/`. Keys live in the
-user's environment, never in a profile, a file or a message.
+`openai/` uses chat completions; codex-family models go through `codex/`. Any id may end in
+`@<effort>` (none, minimal, low, medium, high, xhigh) for the model's reasoning effort; `codex/`
+defaults to medium, since the user's Codex config is skipped. The effort is forwarded as is; a
+model without it may refuse the run (exit 4). Keys live in the user's
+environment, never in a profile, a file or a message.
 
 ## Second reviewer
 - Every slice the critic reviews, first pass only, beside the critic, one run per model, as a

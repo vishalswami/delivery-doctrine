@@ -168,7 +168,7 @@ doctrine's three model tiers to the models you have, and can go finer:
 ## Models
 - critic: fable
 - mechanical: opus
-- second-reviewer: codex/gpt-6.3-astra
+- second-reviewer: codex/gpt-6.3-astra@medium
 - analysis: openrouter/google/gemini-4-neon
 ```
 
@@ -177,7 +177,8 @@ Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a ki
 `second-reviewer` and `analysis` also take non-Claude ids: `openrouter/<vendor>/<model>`
 (ids from openrouter.ai/models; `OPENROUTER_API_KEY`), `openai/<model>` (`OPENAI_API_KEY`) or
 `codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
-completions). Keys stay in your shell environment. Codex's read-only sandbox can read the whole
+completions). An id may end in `@<effort>` (none to xhigh); `codex/` defaults to
+medium. Keys stay in your shell environment. Codex's read-only sandbox can read the whole
 machine, though it is told to stay in the slice's folder. With `analysis` set,
 research splits: a Claude subagent gathers facts with its tools (code, MCP servers, documents,
 read-only queries) and the chosen model judges them. A `codex/` analyst with `analysis-mcp`
