@@ -3,6 +3,14 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.7.1
+
+- `doctrine-external ask --mcp` refuses a server without a tool list (given as `server:tool,tool` or
+  `enabled_tools` in the Codex config) and a server disabled there, so no MCP server opens all its tools.
+- `codex` runs get an allowlisted environment (system basics, proxies, the variables the named MCP
+  servers declare, and `DOCTRINE_CODEX_ENV`) instead of everything except `*_API_KEY`; Codex's own
+  shell commands see only its core environment.
+
 ## 0.7.0
 
 - **Non-Claude models, from Claude Code.** A profile's `## Models` can name `openrouter/<vendor>/<model>`,
