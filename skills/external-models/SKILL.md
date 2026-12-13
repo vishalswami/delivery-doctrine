@@ -20,15 +20,17 @@ In a profile's `## Models` (the personal profile usually; a repository profile w
 - `analysis: <id>`: judges research questions from what a Claude retrieval subagent gathered.
 - `analysis-mcp: <server> (<tool>, <tool>)[; <server> (...)]`: for a `codex/` analysis model,
   MCP servers from the user's `~/.codex/config.toml` it may use, each with the read-only tools
-  it may call. List the tools (names from `codex mcp get <server>`): without a list, the
-  server's own `enabled_tools` in config.toml apply, or every tool, writes included. Its url,
+  it may call (names from `codex mcp get <server>`). A server without a list here or
+  `enabled_tools` in config.toml is refused, and so is one disabled there. The prompt tells
+  Codex to look up only, but the list is the real limit: list read tools only. Its url,
   command and args are visible to `ps` on this machine; its `env` values are not.
 - `off` turns any of them off. Unset, everything stays on Claude.
 
 Ids name the provider: `openrouter/<vendor>/<model>` (key `OPENROUTER_API_KEY`, per token),
 `openai/<model>` (key `OPENAI_API_KEY`, per token), `codex/<model>` (the user's Codex login and
 plan quota; runs `codex exec` read-only in `--dir`, without the user's Codex config, so no
-MCP servers unless `analysis-mcp` names them, and with API keys removed from its environment).
+MCP servers unless `analysis-mcp` names them, an allowlisted environment, and only the core
+environment for its own shell commands).
 `openai/` uses chat completions; codex-family models go through `codex/`. Keys live in the
 user's environment, never in a profile, a file or a message.
 

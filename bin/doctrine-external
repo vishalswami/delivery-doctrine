@@ -7,8 +7,9 @@
 #   openrouter/<vendor>/<model>  OpenRouter chat API, key OPENROUTER_API_KEY (per token)
 #   openai/<model>               OpenAI chat API, key OPENAI_API_KEY (per token)
 #   codex/<model>                `codex exec`, read-only sandbox working in --dir, the user's Codex
-#                                login; its user config (MCP servers, providers) is not loaded and
-#                                API keys are removed from its environment
+#                                login; its user config (MCP servers, providers) is not loaded, it
+#                                gets an allowlisted environment (add names with DOCTRINE_CODEX_ENV=A,B),
+#                                and its shell only the core one
 # Keys come from the environment only and are never printed.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -142,6 +143,11 @@ def http_call(provider, model, system, user, timeout, attempts=3):
     return text, choice.get("finish_reason") == "length", note
 
 
+ENV_ALLOW = {"PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "TERM", "TZ", "CODEX_HOME",
+             "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+             "SSL_CERT_FILE", "SSL_CERT_DIR", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"}
+
+
 def toml_value(v):
     if isinstance(v, dict):
         return "{" + ", ".join(f"{json.dumps(str(k), ensure_ascii=False)} = {toml_value(x)}" for k, x in v.items()) + "}"
@@ -178,6 +184,8 @@ def mcp_overrides(specs):
             fail(2, f"no MCP server {name!r} in {home}/config.toml")
         if "url" not in server and "command" not in server:
             fail(2, f"MCP server {name!r} has neither url nor command")
+        if server.get("enabled") is False:
+            fail(2, f"MCP server {name!r} is disabled in {home}/config.toml; enable it there first")
         conf = {k: v for k, v in server.items() if k not in ("enabled", "env")}
         env = server.get("env") or {}
         if env:
@@ -186,6 +194,8 @@ def mcp_overrides(specs):
         listed = [t.strip() for t in tools.split(",") if t.strip()]
         if listed:
             conf["enabled_tools"] = listed
+        if not conf.get("enabled_tools"):
+            fail(2, f"MCP server {name!r} needs a tool list: --mcp {name}:tool,tool, or enabled_tools in config.toml")
         keep |= set(map(str, conf.get("env_vars", [])))
         keep |= {str(conf["bearer_token_env_var"])} if conf.get("bearer_token_env_var") else set()
         keep |= set(map(str, (conf.get("env_http_headers") or {}).values()))
@@ -198,8 +208,9 @@ def codex_call(model, system, user, timeout, workdir, mcp, keep, extra):
         last = os.path.join(tmp, "last.md")
         cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec", "-m", model, "-s", "read-only",
                "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
-               "-o", last] + mcp + ["-"]
-        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") or k in keep}
+               "-c", 'shell_environment_policy.inherit="core"', "-o", last] + mcp + ["-"]
+        allow = ENV_ALLOW | keep | {n.strip() for n in os.environ.get("DOCTRINE_CODEX_ENV", "").split(",") if n.strip()}
+        env = {k: v for k, v in os.environ.items() if k in allow or k.startswith("LC_")}
         env.update(extra)
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -243,8 +254,8 @@ def main():
             s.add_argument("--question", required=True, help="the question, or @file")
             s.add_argument("--context", action="append", default=[], help="a retrieval file (repeatable)")
             s.add_argument("--mcp", action="append", default=[],
-                           help="codex/ only: an MCP server from ~/.codex/config.toml (loaded even if disabled there), "
-                                "optionally :tool,tool to allow only those")
+                           help="codex/ only: an enabled MCP server from ~/.codex/config.toml with :tool,tool "
+                                "(or enabled_tools set there); only those tools load")
     a = p.parse_args()
 
     provider, model = parse_model(a.model)

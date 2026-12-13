@@ -168,7 +168,7 @@ esac
 """)
         os.chmod(fake_codex, 0o755)
         cargs, cstdin = os.path.join(root, "codex-args"), os.path.join(root, "codex-stdin")
-        cenv = {"CODEX_ARGS": cargs, "CODEX_STDIN": cstdin}
+        cenv = {"CODEX_ARGS": cargs, "CODEX_STDIN": cstdin, "DOCTRINE_CODEX_ENV": "CODEX_ARGS,CODEX_STDIN,CODEX_MODE"}
         cbase = ["review", files["package"], "--model", "codex/gpt-6.3-astra", "--slice", files["slice"], "--dir", root]
 
         def codex_shape():
@@ -229,13 +229,14 @@ esac
         chome = os.path.join(root, "codex-home")
         os.makedirs(chome, exist_ok=True)
         with open(os.path.join(chome, "config.toml"), "w") as f:
-            f.write('[mcp_servers.docs-mcp]\nurl = "https://mcp.example.com/mcp"\nenabled = false\n'
+            f.write('[mcp_servers.docs-mcp]\nurl = "https://mcp.example.com/mcp"\nenabled = true\n'
                     'bearer_token_env_var = "DOCS_API_KEY"\nhttp_headers = { "X-Team" = "ops 😀" }\n'
                     '[mcp_servers.other]\ncommand = "x"\nenv = { SECRET = "s" }\n'
                     '[mcp_servers.stdio]\ncommand = "srv"\nargs = ["--x"]\nenabled_tools = ["read"]\n'
                     'env = { STDIO_TOKEN = "tok-123" }\n'
-                    '[mcp_servers.broken]\nenabled = true\n')
-        menv = dict(cenv, CODEX_HOME=chome, DOCS_API_KEY="docs-key-1")
+                    '[mcp_servers.broken]\nenabled = true\n'
+                    '[mcp_servers.off]\nurl = "https://x"\nenabled = false\nenabled_tools = ["a"]\n')
+        menv = dict(cenv, CODEX_HOME=chome, DOCS_API_KEY="docs-key-1", UNRELATED_SECRET="nope-42")
         mask = ["ask", "--model", "codex/gpt-6.3-astra", "--question", "q", "--dir", root]
 
         def mcp_shape():
@@ -249,8 +250,13 @@ esac
                 problems.append("an unnamed server, its env or `enabled` leaked into the args")
             if 'mcp_servers.docs-mcp.http_headers={"X-Team" = "ops 😀"}' not in args:
                 problems.append("table or non-ASCII value not encoded as TOML")
-            if "DOCS_API_KEY=docs-key-1" not in open(cenv_dump).read():
+            env = open(cenv_dump).read()
+            if "DOCS_API_KEY=docs-key-1" not in env:
                 problems.append("the server's bearer token variable was stripped")
+            if "nope-42" in env:
+                problems.append("an unrelated variable reached codex")
+            if 'shell_environment_policy.inherit="core"' not in args:
+                problems.append("codex shell not limited to the core environment")
             if "MCP tools offered (docs-mcp)" not in stdin or "Gather the facts you need yourself" not in stdin:
                 problems.append("prompt lacks the MCP note")
             return problems
@@ -272,6 +278,9 @@ esac
              extra_env=menv, check=stdio_shape)
         case("--mcp server with neither url nor command", mask + ["--mcp", "broken"], 2, [], ["neither url nor command"],
              extra_env=menv)
+        case("--mcp without any tool list is refused", mask + ["--mcp", "docs-mcp"], 2, [], ["needs a tool list"],
+             extra_env=menv)
+        case("--mcp disabled server is refused", mask + ["--mcp", "off"], 2, [], ["is disabled"], extra_env=menv)
         case("--mcp bad name", mask + ["--mcp", "a b"], 2, [], ["bad MCP server name"], extra_env=menv)
         case("--mcp without a codex config", mask + ["--mcp", "docs-mcp"], 2, [], ["cannot read the MCP servers"],
              extra_env=dict(cenv, CODEX_HOME=os.path.join(root, "no-home")))

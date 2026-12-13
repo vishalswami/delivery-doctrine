@@ -203,6 +203,7 @@ Set in the `env` block of `~/.claude/settings.json`.
 | `DOCTRINE_GUARD_HYGIENE=0` | on | Keep only the guard's destructive-command blocks; allow wide test runs, sleep-poll loops and watchers anywhere |
 | `DOCTRINE_GUARD=0` | on | Turn the guard off entirely |
 | `DOCTRINE_SKILL_CHECK=0` | on | Turn off the per-message skill check |
+| `DOCTRINE_CODEX_ENV=A,B` | none | Extra environment variables `doctrine-external` passes to `codex` (it passes an allowlist only) |
 | `DOCTRINE_ANCHOR=0` | on | Turn off the long-session anchor |
 | `DOCTRINE_ANCHOR_TOKENS` | `150000` | Context size at which the anchor starts |
 | `DOCTRINE_KEEP_AWAKE=0` | on | Turn off keep-awake (macOS) |
