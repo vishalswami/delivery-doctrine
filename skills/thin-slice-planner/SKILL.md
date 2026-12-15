@@ -105,9 +105,9 @@ skeleton (one, at most two slices, serial), and no MVP/deferrals section. JIT st
 ## Plan-critic (full gear, not demos)
 Before Gate 2, dispatch the `plan-critic` agent (a fresh context that did NOT write the plan,
 given the base path from slices.md on brownfield) to check it against the actual problem
-statement: coverage misses, drift, false dependencies, collisions and interface mismatches
-between wave-mates, and defects the plan mandates. Fold its findings in before Gate 2. Skip
-in low gear and live/presented sessions: there the slice-walk at Gate 2 is the safeguard.
+statement: misses, drift, false dependencies, wave-mate collisions, interface mismatches and
+mandated defects; a profile's `plan-reviewer` runs beside it (`delivery-doctrine:external-models`).
+Fold the findings in before Gate 2. Low gear and live sessions skip it: the slice-walk stands in.
 
 ## Gate 2 — wave plan agreed
 Stop. Present the wave table, each slice, the MVP vertical, and the deferrals. Wait for

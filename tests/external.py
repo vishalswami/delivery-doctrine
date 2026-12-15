@@ -179,7 +179,7 @@ esac
             if open(cargs + ".keys").read().strip() != "0":
                 problems.append("codex saw an API key in its environment")
             return problems + (["an HTTP request was sent"] if Fake.seen else [])
-        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex plan"], key="",
+        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login"], key="",
              extra_env=cenv, check=codex_shape)
         case("codex failure exits 4", cbase, 4, [], ["codex exited 1", "not logged in"], extra_env=dict(cenv, CODEX_MODE="fail"))
         case("codex timeout exits 5", cbase + ["--timeout", "1"], 5, [], ["no answer within 1 s"], extra_env=dict(cenv, CODEX_MODE="hang"))
@@ -296,6 +296,51 @@ esac
              check=lambda: ["reasoning sent"] if "reasoning" in Fake.seen[0]["body"] else [])
         case("bad effort", base[:3] + ["codex/x@turbo"] + base[4:], 2, [], ["bad reasoning effort"])
         case("odd effort text still names the effort", base[:3] + ["codex/x@x-high"] + base[4:], 2, [], ["bad reasoning effort"])
+        spec = os.path.join(root, "spec")
+        os.makedirs(os.path.join(spec, "slices"))
+        for name, text in {"plan.md": "Status: planned\nRefunds over 100 need approval.",
+                           "slices.md": "Base: in place @ abc123\nWave 1: S0. Wave 2: S2, S10.",
+                           "slices/0-skeleton.md": "# S0 skeleton", "slices/10-audit.md": "# S10 audit",
+                           "slices/2-approve.md": "# S2 approve"}.items():
+            with open(os.path.join(spec, name), "w") as f:
+                f.write(text)
+        problem = os.path.join(root, "problem.md")
+        with open(problem, "w") as f:
+            f.write("Ticket: approvals for large refunds")
+        pbase = ["plan", spec, "--model", "openrouter/google/gemini-4-neon", "--problem", problem]
+
+        def plan_shape():
+            body = Fake.seen[0]["body"] if Fake.seen else {"messages": [{"content": ""}, {"content": ""}]}
+            system, user = body["messages"][0]["content"], body["messages"][1]["content"]
+            problems = [] if "second plan-critic" in system and "## Check" in system and "name: plan-critic" not in system \
+                else ["plan system prompt is not the plan-critic body plus preamble"]
+            for text in ("Problem statement as given", "Ticket: approvals", "Spec: plan.md", "Refunds over 100",
+                         "Wave plan: slices.md", "Profile: thin-slice-planner"):
+                if text not in user:
+                    problems.append(f"plan user message lacks {text!r}")
+            if "Spec: design.md" in user:
+                problems.append("a missing spec doc was named")
+            if not user.find("# S0 skeleton") < user.find("# S2 approve") < user.find("# S10 audit"):
+                problems.append("slice files not in slice order")
+            return problems
+        case("plan review of a spec folder", pbase, 0,
+             [REVIEW, "[plan by openrouter/google/gemini-4-neon"], check=plan_shape)
+        case("plan without slices.md", ["plan", os.path.join(spec, "slices"), "--model", "openrouter/x/y", "--problem", problem],
+             2, [], ["cannot read wave plan"], check=nothing_sent)
+        case("plan spec must be a folder", ["plan", problem, "--model", "openrouter/x/y", "--problem", problem], 2, [],
+             ["spec folder is not a directory"], check=nothing_sent)
+        case("plan needs the problem statement", ["plan", spec, "--model", "openrouter/x/y"], 2, [], ["--problem"],
+             check=nothing_sent)
+        bare = os.path.join(root, "bare-spec")
+        os.makedirs(os.path.join(bare, "slices"))
+        with open(os.path.join(bare, "slices.md"), "w") as f:
+            f.write("Wave 1: S0")
+        case("plan without slice files", ["plan", bare, "--model", "openrouter/x/y", "--problem", problem], 2, [],
+             ["no slice files in"], check=nothing_sent)
+        case("codex plan reads the base", ["plan", spec, "--model", "codex/gpt-6.3-astra", "--problem", problem, "--dir", root], 0,
+             ["codex says", "[plan by codex/gpt-6.3-astra@medium"], extra_env=cenv,
+             check=lambda: [] if "-C " + root in open(cargs).read() and "second plan-critic" in open(cstdin).read()
+             and "# S10 audit" in open(cstdin).read() else ["codex plan prompt or -C wrong"])
         cases = len(counted)
     server.shutdown()
     for failure in failures:

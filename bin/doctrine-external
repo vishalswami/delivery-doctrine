@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Send work to a non-Claude model and print its answer.
 #   doctrine-external review <package> --model <id> --slice <file> [--report <file>] [--profile <skill>]...
+#   doctrine-external plan <spec folder> --model <id> --problem <file> [--context <file>]... [--dir <base>]
 #   doctrine-external ask --model <id> --question <text|@file> --context <file>... [--dir <repo>]
 #                         [--mcp <server>[:tool,tool]]...   (codex/ only: MCP servers from ~/.codex/config.toml)
 # The provider comes from the id's prefix:
@@ -47,6 +48,21 @@ cannot judge goes under Set aside with why.
 The critic's instructions follow; follow their stages, Output and Calibration exactly.
 """
 
+PLAN = """You are a second plan-critic, next to the main plan-critic, and your findings are
+merged with its findings. {tools} The method is fixed and not under review: thin vertical
+slices through every layer, slice 0 the walking skeleton, structure built only when a slice
+needs it, slices grouped into waves that run in parallel and merge before the next wave
+starts (the thin-slice-planner profile below states it). The problem statement as given is
+the ground truth; plan.md, design.md and deferred.md are the grill's reading of it, checked
+against it like the plan. Judge the plan inside that method;
+never propose splitting by layer, design up front or another method. Cite each finding with
+the file (spec, slices.md or a slice file) and the words it rests on. What you cannot judge
+from what you see, such as what the existing code already has, goes under Set aside with why.
+
+The plan-critic's instructions follow; follow their Check and Output exactly, and end with
+**Set aside** ("None" if empty).
+"""
+
 ASK = """You answer one question for a lead engineer. {tools} {gather}
 
 Answer in this shape, nothing before or after:
@@ -71,8 +87,8 @@ def read(path, label):
         fail(2, f"cannot read {label} {path}: {e.strerror}")
 
 
-def critic_body():
-    text = read(os.path.join(ROOT, "agents", "critic.md"), "critic instructions")
+def agent_body(name):
+    text = read(os.path.join(ROOT, "agents", name + ".md"), f"{name} instructions")
     parts = text.split("---", 2)
     return parts[2].strip() if text.startswith("---") and len(parts) == 3 else text
 
@@ -246,13 +262,13 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
         text = open(last, encoding="utf-8", errors="replace").read().strip() if os.path.exists(last) else ""
     if not text:
         fail(6, f"empty answer from codex/{model}")
-    return text, False, "Codex plan"
+    return text, False, "Codex login"
 
 
 def main():
     p = argparse.ArgumentParser(prog="doctrine-external", description="Send work to a non-Claude model.")
     sub = p.add_subparsers(dest="mode", required=True)
-    for mode in ("review", "ask"):
+    for mode in ("review", "plan", "ask"):
         s = sub.add_parser(mode)
         s.add_argument("--model", required=True, help="openrouter/<vendor>/<model>, openai/<model> or codex/<model>")
         s.add_argument("--profile", action="append", default=[], help="a skill by name (go-style) or path (repeatable)")
@@ -265,6 +281,10 @@ def main():
             s.add_argument("package", help="review package written by review-package")
             s.add_argument("--slice", required=True, help="the slice file")
             s.add_argument("--report", help="the implementer's report")
+        elif mode == "plan":
+            s.add_argument("spec", help="the spec folder: plan.md, design.md, deferred.md, slices.md, slices/")
+            s.add_argument("--problem", required=True, help="the problem statement as the user gave it")
+            s.add_argument("--context", action="append", default=[], help="another file it should see (repeatable)")
         else:
             s.add_argument("--question", required=True, help="the question, or @file")
             s.add_argument("--context", action="append", default=[], help="a retrieval file (repeatable)")
@@ -289,11 +309,35 @@ def main():
     tools = CODEX_TOOLS.format(dir=os.path.abspath(a.dir), mcp=mcp_note) if provider == "codex" else NO_TOOLS
 
     if a.mode == "review":
-        system = REVIEW.format(tools=tools) + "\n" + critic_body()
+        system = REVIEW.format(tools=tools) + "\n" + agent_body("critic")
         sections = [("Slice file", read(a.slice, "slice file"))]
         if a.report:
             sections.append(("Implementer's report", read(a.report, "report")))
         names = ["test-first", "ddd-hexagonal-reviewer"] + a.profile
+    elif a.mode == "plan":
+        if not os.path.isdir(a.spec):
+            fail(2, f"spec folder is not a directory: {a.spec}")
+        system = PLAN.format(tools=tools) + "\n" + agent_body("plan-critic")
+        sections = [("Problem statement as given", read(a.problem, "problem statement"))]
+        sections += [(f"Context: {os.path.basename(c)}", read(c, "context")) for c in a.context]
+        for doc in ("plan.md", "design.md", "deferred.md"):
+            if os.path.isfile(os.path.join(a.spec, doc)):
+                sections.append((f"Spec: {doc}", read(os.path.join(a.spec, doc), doc)))
+        sections.append(("Wave plan: slices.md", read(os.path.join(a.spec, "slices.md"), "wave plan")))
+        folder = os.path.join(a.spec, "slices")
+
+        def order(name):
+            m = re.match(r"\d+", name)
+            return (int(m.group()) if m else 1 << 30, name)
+        try:
+            slice_files = sorted((n for n in os.listdir(folder) if n.endswith(".md")), key=order)
+        except OSError:
+            slice_files = []
+        if not slice_files:
+            fail(2, f"no slice files in {folder}")
+        for n in slice_files:
+            sections.append((f"Slice file: {n}", read(os.path.join(folder, n), "slice file")))
+        names = ["thin-slice-planner"] + a.profile
     else:
         gather = ("Gather the facts you need yourself with the files and tools above; any context "
                   "below was gathered earlier, with its sources." if specs else

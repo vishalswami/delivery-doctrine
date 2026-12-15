@@ -123,7 +123,7 @@ the main session.
 |---|---|
 | `build-scratch` | Prints the orchestrating session's git-ignored scratch folder |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
-| `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
+| `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `plan` gives it the problem statement and a spec folder (spec docs, slices.md, slice files) with the plan-critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
 | `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check, conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
 | `doctrine-diagnose` | Reports what the doctrine did in a session: gear, skills loaded and never loaded, subagents, guard denials, likely misses. `--bundle <file>` writes a scrubbed copy, with no message text, file contents or command text, to attach to a public issue |
 
@@ -163,6 +163,7 @@ doctrine's three model tiers to the models you have, and can go finer:
 | `domain`, `review`, `mechanical`, `analysis`, `retrieval` | One kind of task | its tier |
 | `implementer`, `critic`, `plan-critic` | One agent | its task's tier |
 | `second-reviewer` | Non-Claude models that review each critic-reviewed slice next to the critic; comma-separated, `off` to turn it off | off |
+| `plan-reviewer` | Non-Claude models that review the wave plan next to the plan-critic, before Gate 2; comma-separated, `off` to turn it off | off |
 
 ```markdown
 ## Models
@@ -174,7 +175,7 @@ doctrine's three model tiers to the models you have, and can go finer:
 
 Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a kind of task, which beats a tier.
 
-`second-reviewer` and `analysis` also take non-Claude ids: `openrouter/<vendor>/<model>`
+`second-reviewer`, `plan-reviewer` and `analysis` take non-Claude ids: `openrouter/<vendor>/<model>`
 (ids from openrouter.ai/models; `OPENROUTER_API_KEY`), `openai/<model>` (`OPENAI_API_KEY`) or
 `codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
 completions). An id may end in `@<effort>` (none to xhigh); `codex/` defaults to

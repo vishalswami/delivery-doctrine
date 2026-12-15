@@ -29,7 +29,7 @@ BY_LANGUAGE = [
 ]
 
 
-EXTERNAL = re.compile(r"^\s*[-*]\s*(second-reviewer|analysis)\s*:\s*(openrouter|openai|codex)/", re.M)
+EXTERNAL = re.compile(r"^\s*[-*]\s*(second-reviewer|plan-reviewer|analysis)\s*:\s*(openrouter|openai|codex)/", re.M)
 
 
 def roots(cwd):
@@ -68,7 +68,7 @@ def candidates(cwd):
         if any(os.path.exists(os.path.join(cwd, m)) for m in markers):
             found += skills
     if names_external_model(cwd):
-        found.append(("external-models", "a review or research question a non-Claude model in the profile takes"))
+        found.append(("external-models", "a slice review, the wave plan or a research question a non-Claude model in the profile takes"))
     return found
 
 

@@ -1,8 +1,9 @@
 ---
 name: external-models
 description: Use when a profile's `## Models` names a non-Claude model (`openrouter/`, `openai/` or
-  `codex/`) for `second-reviewer` or `analysis`. How the second reviewer runs beside the critic and
-  how research splits into Claude retrieval and outside analysis, with `doctrine-external`; merging,
+  `codex/`) for `second-reviewer`, `plan-reviewer` or `analysis`. How the second reviewer runs beside
+  the critic, the plan reviewer beside the plan-critic, and how research splits into Claude
+  retrieval and outside analysis, with `doctrine-external`; merging,
   failures, the ledger and how the user compares models.
 allowed-tools: Bash(doctrine-external *)
 ---
@@ -17,6 +18,7 @@ folder (Codex's sandbox can read the whole machine; it is told to stay in that f
 ## Settings
 In a profile's `## Models` (the personal profile usually; a repository profile wins):
 - `second-reviewer: <id>[, <id>]`: reviews each critic-reviewed slice beside the critic.
+- `plan-reviewer: <id>[, <id>]`: reviews the wave plan beside the plan-critic, before Gate 2.
 - `analysis: <id>`: judges research questions from what a Claude retrieval subagent gathered.
 - `analysis-mcp: <server> (<tool>, <tool>)[; <server> (...)]`: for a `codex/` analysis model,
   MCP servers from the user's `~/.codex/config.toml` it may use, each with the read-only tools
@@ -51,6 +53,24 @@ environment, never in a profile, a file or a message.
   `delivery-doctrine:review-feedback` and the lead rules on pushback, as for any finding. The
   critic is resumed for its re-review with the merged list.
 
+## Plan reviewer
+- Whenever the plan-critic runs, one run per model beside it, in the background like the second
+  reviewer: `doctrine-external plan <spec folder> --model <id> --problem <the problem statement
+  as given; when it came in chat, write it to <scratch>/problem.md first> --profile <the
+  repository profile, when there is one> --dir <the base from slices.md: the repository root
+  when it says in place, else that path under the root> --out <scratch>/plan-review-<id with /
+  as ->.md` (`<scratch>` from `build-scratch <spec folder>`).
+- It sees the problem statement, plan.md, design.md, deferred.md, slices.md, the slice files,
+  the planner's rules and the profiles given. A `codex/` model may also read the code at
+  `--dir`; any other model sees no code, so the plan-critic alone checks the plan against it.
+- The planner folds the findings in when both are in, or the plan reviewer has failed: one list,
+  each finding tagged `plan-critic`, `second: <id>` or `both`. Each kept finding is checked
+  against the problem statement before the plan changes; one that argues with the method (split
+  by layer, design up front, fatter slices) is dropped and counted. A Set aside about the code
+  is answered by the plan-critic's read on brownfield and dropped on greenfield. It runs once
+  and never re-reviews.
+- Gate 2 shows each model's ledger line.
+
 ## Research with an outside model
 With a `codex/` analysis model and `analysis-mcp` set, there is no split: Codex reads the repo
 and calls the listed tools itself, like a Claude research subagent.
@@ -72,14 +92,17 @@ reads) splits in two:
    Before building on the conclusion, the lead checks two of its Evidence references.
 
 ## Failures
-Exit 3 (no key or no codex) or a bad setting (an unknown model or `--mcp` server): one ledger line, then Claude alone for the rest
-of the session. Exit 2 for a prompt over `--max-bytes`, 4 (API or codex error), 5 (timeout) or
-6 (empty answer): one ledger line; that slice or question goes on with Claude. An answer marked
-TRUNCATED is partial: use what it has and say so.
+Exit 3 (no key or no codex) or a bad setting (an unknown model or `--mcp` server): one ledger
+line, then Claude alone for the rest of the session. Exit 2 for a prompt over `--max-bytes`, 4
+(API or codex error), 5 (timeout) or 6 (empty answer): one ledger line; that slice, plan or
+question goes on with Claude. A plan review's line starts the ledger, in the scratch dir, before
+the delivery loop does. An answer marked TRUNCATED is partial: use what it has and say so.
 
 ## Record and compare
 Ledger, one line per run: `S3 second review: <id> <verdict>, <n> findings, <k> kept, <b> both,
-<cost>` or `research <topic>: <id>, <confidence>, <rounds> rounds, <k> of 2 references held, <cost>`.
+<cost>`, `plan review: <id> <verdict>, <n> findings, <k> kept, <d> against the method, <cost>`
+(a failed run: `plan review: <id> failed, exit <n>`) or `research <topic>: <id>, <confidence>,
+<rounds> rounds, <k> of 2 references held, <cost>`.
 The wave gate's Observations give one line per model: findings raised and kept, kept ones the
 critic missed, research answers that held, cost. That is how the user compares models and tunes
 the settings. The wave gate's PR list marks each PR `second review: <id>[, <id>]` or
