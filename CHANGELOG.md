@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.8.0
+
+- **Plan reviewer.** `plan-reviewer: <id>` in a profile's `## Models` has a non-Claude model review
+  the wave plan next to the plan-critic before Gate 2, with the plan-critic's instructions and the
+  planner's rules; it judges the plan inside the method, and findings that argue with it are
+  dropped and counted. `doctrine-external plan <spec folder> --problem <file>` runs it; it needs
+  the problem statement as the user gave it, the ground truth for its checks. A `codex/` model can read
+  the code at the grill's base; others see the spec and plan only.
+
 ## 0.7.3
 
 - With a `second-reviewer` set, the wave gate's PR list marks each PR
