@@ -3,6 +3,13 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.2
+
+- `doctrine-external` finds a key missing from the environment in the macOS Keychain (service
+  `delivery-doctrine`, account the variable's name, e.g. `OPENROUTER_API_KEY`) or in
+  `~/.config/delivery-doctrine/keys` (`NAME=value` lines; refused unless only the owner can read
+  it). A session started from a terminal older than the key no longer skips the outside model.
+
 ## 0.9.1
 
 - The Gate 1 summary ends with the plan review it will run (`Plan review: plan-critic + <id>`) when
