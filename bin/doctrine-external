@@ -16,7 +16,9 @@
 #                                may use --mcp), billed to OPENROUTER_API_KEY, the one key codex then sees
 # Any id may end in @<effort> (none, minimal, low, medium, high, xhigh): the model's reasoning
 # effort. codex/ defaults to medium, since its user config (and any effort set there) is skipped.
-# Keys come from the environment only and are never printed.
+# A key comes from the environment; when it is not there, from the macOS Keychain (service
+# delivery-doctrine, account the variable's name) or ~/.config/delivery-doctrine/keys (NAME=value
+# lines, readable by the owner only). Keys are never printed.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 export DOCTRINE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$here")}"
@@ -101,6 +103,33 @@ def skill(name):
     path = name if os.sep in name or name.endswith(".md") else \
         os.path.join(ROOT, "skills", name.split(":")[-1], "SKILL.md")
     return read(path, "profile")
+
+
+KEYS_FILE = os.path.join(os.path.expanduser("~"), ".config", "delivery-doctrine", "keys")
+
+
+def find_key(name):
+    if os.environ.get(name):
+        return os.environ[name]
+    try:
+        found = subprocess.run([os.environ.get("DOCTRINE_SECURITY", "security"), "find-generic-password",
+                                "-s", "delivery-doctrine", "-a", name, "-w"],
+                               capture_output=True, text=True, timeout=10)
+        if found.returncode == 0 and found.stdout.strip():
+            return found.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    try:
+        st = os.stat(KEYS_FILE)
+    except OSError:
+        return ""
+    if st.st_mode & 0o077:
+        fail(3, f"{KEYS_FILE} is readable by others; chmod 600 it. The run is skipped")
+    for line in read(KEYS_FILE, "keys file").splitlines():
+        k, sep, v = line.strip().partition("=")
+        if sep and k.strip().removeprefix("export ").strip() == name:
+            return re.sub(r"\s+#.*$", "", v.strip()).strip("'\"")
+    return ""
 
 
 def positive(text):
@@ -344,8 +373,11 @@ def main():
     if not os.path.isdir(a.dir):
         fail(2, f"--dir is not a directory: {a.dir}")
     env_key = PROVIDERS[gateway][0]
-    if env_key and not os.environ.get(env_key):
-        fail(3, f"{env_key} is not set; the run is skipped")
+    if env_key:
+        os.environ[env_key] = find_key(env_key)
+        if not os.environ[env_key]:
+            fail(3, f"{env_key} is not set, and neither the Keychain (service delivery-doctrine) nor"
+                    f" {KEYS_FILE} has it; the run is skipped")
     specs = getattr(a, "mcp", [])
     if specs and provider != "codex":
         fail(2, "--mcp needs a codex/ model")

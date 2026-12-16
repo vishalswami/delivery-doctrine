@@ -42,8 +42,9 @@ the smallest context window among the model's OpenRouter providers; a router id 
 `openai/` uses chat completions; codex-family models go through `codex/`. Any id may end in
 `@<effort>` (none, minimal, low, medium, high, xhigh) for the model's reasoning effort; `codex/`
 defaults to medium, since the user's Codex config is skipped. The effort is forwarded as is; a
-model without it may refuse the run (exit 4). Keys live in the user's
-environment, never in a profile, a file or a message.
+model without it may refuse the run (exit 4). A key comes from the environment, else the macOS
+Keychain (service `delivery-doctrine`, account the variable's name) or the owner-only
+`~/.config/delivery-doctrine/keys`; never a profile, another file or a message.
 
 ## Second reviewer
 - Every slice the critic reviews, first pass only, beside the critic, one run per model, as a

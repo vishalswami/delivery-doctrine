@@ -57,7 +57,8 @@ def run(root, port, args, key=KEY, script=(), extra_env=None, cwd=None):
            "DOCTRINE_OPENROUTER_URL": f"http://127.0.0.1:{port}/api/v1/chat/completions",
            "DOCTRINE_OPENAI_URL": f"http://127.0.0.1:{port}/v1/chat/completions",
            "DOCTRINE_OPENROUTER_BASE": f"http://127.0.0.1:{port}/api/v1",
-           "DOCTRINE_CODEX": os.path.join(root, "fake-codex"), "OPENAI_API_KEY": KEY}
+           "DOCTRINE_CODEX": os.path.join(root, "fake-codex"), "OPENAI_API_KEY": KEY,
+           "DOCTRINE_SECURITY": os.path.join(root, "fake-security")}
     env.update(extra_env or {})
     if key:
         env["OPENROUTER_API_KEY"] = key
@@ -70,6 +71,10 @@ def main():
     port = server.server_address[1]
     failures = []
     with tempfile.TemporaryDirectory() as root:
+        with open(os.path.join(root, "fake-security"), "w") as f:
+            f.write('#!/bin/bash\n[ -n "$FAKE_KEYCHAIN" ] && [ "$3" = "delivery-doctrine" ] && [ "$5" = "OPENROUTER_API_KEY" ]'
+                    ' && { printf "%s\\n" "$FAKE_KEYCHAIN"; exit 0; }\nexit 44\n')
+        os.chmod(os.path.join(root, "fake-security"), 0o755)
         files = {}
         for name, text in {"package": "# Review package\n## Diff\n+func Reserve(n int)",
                            "slice": "# S3 Reserve\nReject negative counts.",
@@ -398,6 +403,29 @@ esac
         case("a router id via codex names the cause", ["plan", spec, "--model", "codex/openrouter/openrouter/auto",
              "--problem", problem, "--dir", root], 4, [], ["lists no endpoints"], extra_env=cenv)
         case("review takes no --mcp", base + ["--mcp", "docs-mcp:search"], 2, [], ["unrecognized arguments"])
+        bearer = lambda: [] if Fake.seen and Fake.seen[0]["auth"] == f"Bearer {KEY}" else ["key not used"]
+        case("a key missing from the environment comes from the Keychain", base, 0, [REVIEW], key="",
+             extra_env={"FAKE_KEYCHAIN": KEY}, check=bearer)
+        kdir = os.path.join(root, ".config", "delivery-doctrine")
+        os.makedirs(kdir, exist_ok=True)
+        kfile = os.path.join(kdir, "keys")
+        with open(kfile, "w") as f:
+            f.write(f"# keys\nOTHER=x\nexport OPENROUTER_API_KEY='{KEY}'\n")
+        os.chmod(kfile, 0o600)
+        case("then from the owner-only keys file", base, 0, [REVIEW], key="", check=bearer)
+        os.chmod(kfile, 0o644)
+        case("a keys file others can read is refused", base, 3, [], ["readable by others"], key="", check=nothing_sent)
+        os.remove(kfile)
+        case("the environment wins over the Keychain", base, 0, [REVIEW], extra_env={"FAKE_KEYCHAIN": "sk-other"},
+             check=bearer)
+        case("codex/openrouter gets a Keychain key", vbase, 0, ["codex says"], key="",
+             extra_env=dict(cenv, FAKE_KEYCHAIN=KEY),
+             check=lambda: [] if KEY in open(cargs + ".env").read() else ["codex did not get the Keychain key"])
+        with open(kfile, "w") as f:
+            f.write(f"OPENROUTER_API_KEY={KEY}  # personal\n")
+        os.chmod(kfile, 0o600)
+        case("an inline comment in the keys file is not part of the key", base, 0, [REVIEW], key="", check=bearer)
+        os.remove(kfile)
         cases = len(counted)
     server.shutdown()
     for failure in failures:

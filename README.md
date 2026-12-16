@@ -180,8 +180,11 @@ Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a ki
 `codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
 completions), or `codex/openrouter/<vendor>/<model>` (an OpenRouter model run inside Codex, so it
 can read the code and use MCP tools; more tokens than plain `openrouter/`). An id may end in
-`@<effort>` (none to xhigh); `codex/` defaults to medium. Keys stay in your shell environment. Codex's read-only sandbox can read the whole
-machine, though it is told to stay in the slice's folder. With `analysis` set,
+`@<effort>` (none to xhigh); `codex/` defaults to medium. A key comes from your environment,
+or, so a session from an older terminal still finds it, from the macOS Keychain
+(`security add-generic-password -s delivery-doctrine -a OPENROUTER_API_KEY -w` prompts for it) or
+`~/.config/delivery-doctrine/keys` (`NAME=value`, `chmod 600`). Codex's read-only sandbox can
+read the whole machine, though it is told to stay in the slice's folder. With `analysis` set,
 research splits: a Claude subagent gathers facts with its tools (code, MCP servers, documents,
 read-only queries) and the chosen model judges them. A `codex/` analyst with `analysis-mcp`
 needs no split: it reads the repo and calls the MCP tools you list (from your Codex config)
