@@ -26,7 +26,7 @@ Safe defaults when unstated: no gear named → full gear; architecture unclear �
 existing codebase; a shared/house repo → team commit mode, no remote → solo (see
 `delivery-doctrine:delivery-loop`).
 House facts (spec folder, hot files, PR and merge rules, worktree setup) come from the
-repository profile when one is injected below; otherwise discover and honor them.
+repository profile when one is injected; otherwise discover and honor them.
 
 ## Alignment gates (hard rule)
 Stop and confirm. Never race ahead.

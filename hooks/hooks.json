@@ -5,7 +5,23 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\" doctrine 1"
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\" doctrine 2"
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\" personal"
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\" repo"
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/inject-doctrine.sh\" local"
           },
           {
             "type": "command",

@@ -144,16 +144,16 @@ Facts about one repository live in that repository. Copy
 - `.claude/delivery-doctrine.local.md`, just for you (gitignore it).
 
 Fill in what applies: where specs live, files that parallel PRs must not both edit, how PRs are
-opened and merged, how a fresh worktree is set up. It is injected after the doctrine, word for
+opened and merged, how a fresh worktree is set up. It is injected beside the doctrine, word for
 word, so trust it as you would the repository's CLAUDE.md. A session in a git worktree falls back
 to the main checkout's `.local.md` when the worktree has none. A repository profile that is a
 symlink is ignored, so a cloned repository cannot point one at a private file.
 
 ### Personal profile and models
 
-`~/.claude/delivery-doctrine.md` applies to every repository and is injected before the
-repository's, so the repository profile wins where they disagree. Its `## Models` section maps the
-doctrine's three model tiers to the models you have, and can go finer:
+`~/.claude/delivery-doctrine.md` applies to every repository; the repository profile wins where
+they disagree. Its `## Models` section maps the doctrine's three model tiers to the models you
+have, and can go finer:
 
 | Key | Covers | Default |
 |---|---|---|
@@ -315,7 +315,10 @@ when a person has read and stands behind every line.
    PR states through a fake `gh`.
 7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
    through a local fake of the chat APIs and a fake `codex`.
-8. Open a pull request that says what changed and why.
+8. If you touch `doctrine/DOCTRINE.md` or `hooks/inject-doctrine.sh`, run
+   `python3 -I tests/inject.py`. Claude Code keeps a hook's output only up to about 10 KB and
+   replaces a longer one with a 2 KB preview, so each injected part must stay under 9,000 bytes.
+9. Open a pull request that says what changed and why.
 
 ### Releasing (maintainer)
 
