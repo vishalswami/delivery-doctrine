@@ -74,7 +74,9 @@ deferred, and what's unresolved.
 ## Gate 1 — requirements agreed
 Stop. Present the locked requirements, the canonical terms, the domain shape, and
 the acceptance tests. Wait for explicit approval. Batching the questions never
-removes this gate.
+removes this gate. When a profile names a `plan-reviewer` and the plan-critic will run (full
+gear, not a live session), end with one line: `Plan review: plan-critic + <id>[, <id>]. Say
+"plan-critic only" to skip <id>.` (`delivery-doctrine:external-models`).
 
 ## Handoff
 On approval, a new bounded context gets its context file, written with the Gate 1

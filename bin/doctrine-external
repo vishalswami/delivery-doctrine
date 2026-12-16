@@ -269,6 +269,8 @@ def via_openrouter(model):
 
 def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
     label, via = "codex/" + model, model.startswith("openrouter/")
+    secret = os.environ.get("OPENROUTER_API_KEY", "") if via else ""
+    mask = (lambda t: t.replace(secret, "***")) if secret else (lambda t: t)
     if via:
         model = model[len("openrouter/"):]
         extra = dict(extra, OPENROUTER_API_KEY=os.environ["OPENROUTER_API_KEY"])
@@ -296,8 +298,9 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
             proc.wait()
             fail(5, f"no answer within {timeout:g} s")
         if proc.returncode != 0:
-            fail(4, f"codex exited {proc.returncode} ({label}): {(err or out).strip()[-300:]}")
+            fail(4, f"codex exited {proc.returncode} ({label}): {mask((err or out).strip())[-300:]}")
         text = open(last, encoding="utf-8", errors="replace").read().strip() if os.path.exists(last) else ""
+        text = mask(text)
     if not text:
         fail(6, f"empty answer from {label}")
     used = re.search(r"tokens used:?\s*([\d,]+)", err or "")

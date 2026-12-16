@@ -177,6 +177,8 @@ printf '%s\n' "$args" > "$CODEX_ARGS"; cat > "$CODEX_STDIN"; env | grep -c "^OPE
 case "${CODEX_MODE:-ok}" in
   ok) printf '%s' "codex says: With fixes" > "$out"; printf 'tokens used\n17,218\n' >&2 ;;
   fail) echo "not logged in" >&2; exit 1 ;;
+  leak) printf 'key is %s' "$OPENROUTER_API_KEY" > "$out" ;;
+  leakfail) echo "auth failed for $OPENROUTER_API_KEY" >&2; exit 1 ;;
   hang) sleep 5 ;;
   empty) : ;;
 esac
@@ -377,6 +379,9 @@ esac
              extra_env=cenv)
         case("codex/openrouter with an unknown context window exits 4", ["plan", spec, "--model", "codex/openrouter/x/y",
              "--problem", problem, "--dir", root], 4, [], ["cannot read the context window"], extra_env=cenv)
+        case("a key in codex's answer is masked", vbase, 0, ["key is ***"], extra_env=dict(cenv, CODEX_MODE="leak"))
+        case("a key in codex's error is masked", vbase, 4, [], ["auth failed for ***"],
+             extra_env=dict(cenv, CODEX_MODE="leakfail"))
         case("plan --mcp loads the named server", vbase + ["--mcp", "docs-mcp:search,fetch"], 0, ["codex says"],
              extra_env=menv, check=lambda: [] if 'mcp_servers.docs-mcp.enabled_tools=["search", "fetch"]' in open(cargs).read()
              and "MCP tools offered (docs-mcp)" in open(cstdin).read() else ["plan --mcp not passed"])
