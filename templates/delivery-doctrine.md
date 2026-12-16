@@ -15,8 +15,9 @@ An agent entry covers every dispatch of that agent; otherwise task kind, then ti
 - fast: <default haiku — retrieval only>
 - <task kind: domain | review | mechanical | analysis | retrieval>: <alias>
 - <agent: implementer | critic | plan-critic>: <alias, e.g. critic: fable>
-- second-reviewer: <non-Claude ids, comma-separated: openrouter/<vendor>/<model>, openai/<model>, codex/<model>, each optionally @<effort> such as @medium; or off>
+- second-reviewer: <non-Claude ids, comma-separated: openrouter/<vendor>/<model>, openai/<model>, codex/<model>, codex/openrouter/<vendor>/<model> (an OpenRouter model inside Codex, reading the code), each optionally @<effort> such as @medium; or off>
 - plan-reviewer: <non-Claude ids as above: review the wave plan beside the plan-critic; or off>
+- plan-reviewer-mcp: <codex/ plan reviewer only: server (tool, tool) from ~/.codex/config.toml, read-only tools>
 - analysis: <an alias, or a non-Claude id as above: research then splits into Claude retrieval and that model's analysis>
 - analysis-mcp: <codex/ analysis only: server (tool, tool) from ~/.codex/config.toml; Codex then researches itself>
 

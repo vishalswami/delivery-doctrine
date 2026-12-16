@@ -28,6 +28,20 @@ class Fake(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
+    def do_GET(self):
+        if self.path.endswith("/models/google/gemini-4-neon:free/endpoints") or "/models/openrouter/auto/" in self.path:
+            status, raw = 200, json.dumps({"data": {"endpoints": []}}).encode()
+        elif "/models/google/gemini-4-neon/endpoints" in self.path:
+            status, raw = 200, json.dumps({"data": {"endpoints": [{"context_length": 2097152},
+                                                                  {"context_length": 1048576}]}}).encode()
+        else:
+            status, raw = 404, b'{"error": "no such model"}'
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
     def log_message(self, format, *args):
         return
 
@@ -42,6 +56,7 @@ def run(root, port, args, key=KEY, script=(), extra_env=None, cwd=None):
     env = {"PATH": os.environ["PATH"], "HOME": root, "DOCTRINE_REVIEW_BACKOFF": "0",
            "DOCTRINE_OPENROUTER_URL": f"http://127.0.0.1:{port}/api/v1/chat/completions",
            "DOCTRINE_OPENAI_URL": f"http://127.0.0.1:{port}/v1/chat/completions",
+           "DOCTRINE_OPENROUTER_BASE": f"http://127.0.0.1:{port}/api/v1",
            "DOCTRINE_CODEX": os.path.join(root, "fake-codex"), "OPENAI_API_KEY": KEY}
     env.update(extra_env or {})
     if key:
@@ -160,7 +175,7 @@ args="$*"; out=""
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
 printf '%s\n' "$args" > "$CODEX_ARGS"; cat > "$CODEX_STDIN"; env | grep -c "^OPENAI_API_KEY=\\|^OPENROUTER_API_KEY=" > "$CODEX_ARGS.keys" || true; env > "$CODEX_ARGS.env"
 case "${CODEX_MODE:-ok}" in
-  ok) printf '%s' "codex says: With fixes" > "$out" ;;
+  ok) printf '%s' "codex says: With fixes" > "$out"; printf 'tokens used\n17,218\n' >&2 ;;
   fail) echo "not logged in" >&2; exit 1 ;;
   hang) sleep 5 ;;
   empty) : ;;
@@ -179,7 +194,7 @@ esac
             if open(cargs + ".keys").read().strip() != "0":
                 problems.append("codex saw an API key in its environment")
             return problems + (["an HTTP request was sent"] if Fake.seen else [])
-        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login"], key="",
+        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login, 17,218 tokens"], key="",
              extra_env=cenv, check=codex_shape)
         case("codex failure exits 4", cbase, 4, [], ["codex exited 1", "not logged in"], extra_env=dict(cenv, CODEX_MODE="fail"))
         case("codex timeout exits 5", cbase + ["--timeout", "1"], 5, [], ["no answer within 1 s"], extra_env=dict(cenv, CODEX_MODE="hang"))
@@ -341,6 +356,43 @@ esac
              ["codex says", "[plan by codex/gpt-6.3-astra@medium"], extra_env=cenv,
              check=lambda: [] if "-C " + root in open(cargs).read() and "second plan-critic" in open(cstdin).read()
              and "# S10 audit" in open(cstdin).read() else ["codex plan prompt or -C wrong"])
+        vbase = ["plan", spec, "--model", "codex/openrouter/google/gemini-4-neon", "--problem", problem, "--dir", root]
+
+        def via_shape():
+            args, problems = open(cargs).read(), []
+            for want in ('model_provider="openrouter"', "-m google/gemini-4-neon ", 'wire_api="responses"',
+                         f'base_url="http://127.0.0.1:{port}/api/v1"', "model_context_window=1048576",
+                         'model_reasoning_effort="medium"', "-C " + root, "--ignore-user-config"):
+                if want not in args:
+                    problems.append(f"args lack {want!r}")
+            if open(cargs + ".keys").read().strip() != "1" or KEY not in open(cargs + ".env").read():
+                problems.append("codex did not get the OpenRouter key")
+            if "OPENAI_API_KEY" in open(cargs + ".env").read():
+                problems.append("another key reached codex")
+            return problems + (["a chat request was sent"] if Fake.seen else [])
+        case("codex/openrouter runs the model inside codex", vbase, 0,
+             ["codex says", "[plan by codex/openrouter/google/gemini-4-neon@medium: OpenRouter key via Codex, 17,218 tokens"],
+             extra_env=cenv, check=via_shape)
+        case("codex/openrouter without the key exits 3", vbase, 3, [], ["OPENROUTER_API_KEY is not set"], key="",
+             extra_env=cenv)
+        case("codex/openrouter with an unknown context window exits 4", ["plan", spec, "--model", "codex/openrouter/x/y",
+             "--problem", problem, "--dir", root], 4, [], ["cannot read the context window"], extra_env=cenv)
+        case("plan --mcp loads the named server", vbase + ["--mcp", "docs-mcp:search,fetch"], 0, ["codex says"],
+             extra_env=menv, check=lambda: [] if 'mcp_servers.docs-mcp.enabled_tools=["search", "fetch"]' in open(cargs).read()
+             and "MCP tools offered (docs-mcp)" in open(cstdin).read() else ["plan --mcp not passed"])
+        case("openrouter's own router ids are plain openrouter ids", ["plan", spec, "--model", "openrouter/openrouter/auto",
+             "--problem", problem], 0, [REVIEW],
+             check=lambda: [] if Fake.seen and Fake.seen[0]["body"]["model"] == "openrouter/auto" else ["model not openrouter/auto"])
+        case("three-segment openrouter id is refused", ["plan", spec, "--model", "openrouter/openrouter/x/y", "--problem", problem],
+             2, [], ["bad model id"])
+        case("codex/openrouter needs a vendor", ["plan", spec, "--model", "codex/openrouter/gemini", "--problem", problem],
+             2, [], ["bad model id"])
+        case("a :variant falls back to its base model's window", ["plan", spec, "--model",
+             "codex/openrouter/google/gemini-4-neon:free", "--problem", problem, "--dir", root], 0, ["codex says"],
+             extra_env=cenv, check=lambda: [] if "model_context_window=1048576" in open(cargs).read() else ["no fallback window"])
+        case("a router id via codex names the cause", ["plan", spec, "--model", "codex/openrouter/openrouter/auto",
+             "--problem", problem, "--dir", root], 4, [], ["lists no endpoints"], extra_env=cenv)
+        case("review takes no --mcp", base + ["--mcp", "docs-mcp:search"], 2, [], ["unrecognized arguments"])
         cases = len(counted)
     server.shutdown()
     for failure in failures:

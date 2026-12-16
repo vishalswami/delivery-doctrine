@@ -20,7 +20,8 @@ In a profile's `## Models` (the personal profile usually; a repository profile w
 - `second-reviewer: <id>[, <id>]`: reviews each critic-reviewed slice beside the critic.
 - `plan-reviewer: <id>[, <id>]`: reviews the wave plan beside the plan-critic, before Gate 2.
 - `analysis: <id>`: judges research questions from what a Claude retrieval subagent gathered.
-- `analysis-mcp: <server> (<tool>, <tool>)[; <server> (...)]`: for a `codex/` analysis model,
+- `analysis-mcp` and `plan-reviewer-mcp: <server> (<tool>, <tool>)[; <server> (...)]`: for a
+  `codex/` analysis or plan-reviewer model,
   MCP servers from the user's `~/.codex/config.toml` it may use, each with the read-only tools
   it may call (names from `codex mcp get <server>`). A server without a list here or
   `enabled_tools` in config.toml is refused, and so is one disabled there. The prompt tells
@@ -31,8 +32,13 @@ In a profile's `## Models` (the personal profile usually; a repository profile w
 Ids name the provider: `openrouter/<vendor>/<model>` (key `OPENROUTER_API_KEY`, per token),
 `openai/<model>` (key `OPENAI_API_KEY`, per token), `codex/<model>` (the user's Codex login and
 plan quota; runs `codex exec` read-only in `--dir`, without the user's Codex config, so no
-MCP servers unless `analysis-mcp` names them, an allowlisted environment, and only the core
-environment for its own shell commands).
+MCP servers unless `analysis-mcp` or `plan-reviewer-mcp` names them, an allowlisted environment,
+and only the core environment for its own shell commands). `codex/openrouter/<vendor>/<model>`
+runs an OpenRouter model inside Codex the same way, so it can read the code and call MCP tools;
+it bills `OPENROUTER_API_KEY` (the one key Codex then gets) and works in turns, so it spends
+more tokens than the plain `openrouter/` id, which sees only the text it is sent. Codex is told
+the smallest context window among the model's OpenRouter providers; a router id such as
+`openrouter/auto` lists none, so it cannot run this way.
 `openai/` uses chat completions; codex-family models go through `codex/`. Any id may end in
 `@<effort>` (none, minimal, low, medium, high, xhigh) for the model's reasoning effort; `codex/`
 defaults to medium, since the user's Codex config is skipped. The effort is forwarded as is; a
@@ -58,8 +64,9 @@ environment, never in a profile, a file or a message.
   reviewer: `doctrine-external plan <spec folder> --model <id> --problem <the problem statement
   as given; when it came in chat, write it to <scratch>/problem.md first> --profile <the
   repository profile, when there is one> --dir <the base from slices.md: the repository root
-  when it says in place, else that path under the root> --out <scratch>/plan-review-<id with /
-  as ->.md` (`<scratch>` from `build-scratch <spec folder>`).
+  when it says in place, else that path under the root> --mcp <server>:<tool>,<tool> <one per
+  plan-reviewer-mcp server, codex/ only> --out <scratch>/plan-review-<id with / as ->.md`
+  (`<scratch>` from `build-scratch <spec folder>`).
 - It sees the problem statement, plan.md, design.md, deferred.md, slices.md, the slice files,
   the planner's rules and the profiles given. A `codex/` model may also read the code at
   `--dir`; any other model sees no code, so the plan-critic alone checks the plan against it.

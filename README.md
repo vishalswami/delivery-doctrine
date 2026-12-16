@@ -178,14 +178,15 @@ Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a ki
 `second-reviewer`, `plan-reviewer` and `analysis` take non-Claude ids: `openrouter/<vendor>/<model>`
 (ids from openrouter.ai/models; `OPENROUTER_API_KEY`), `openai/<model>` (`OPENAI_API_KEY`) or
 `codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
-completions). An id may end in `@<effort>` (none to xhigh); `codex/` defaults to
-medium. Keys stay in your shell environment. Codex's read-only sandbox can read the whole
+completions), or `codex/openrouter/<vendor>/<model>` (an OpenRouter model run inside Codex, so it
+can read the code and use MCP tools; more tokens than plain `openrouter/`). An id may end in
+`@<effort>` (none to xhigh); `codex/` defaults to medium. Keys stay in your shell environment. Codex's read-only sandbox can read the whole
 machine, though it is told to stay in the slice's folder. With `analysis` set,
 research splits: a Claude subagent gathers facts with its tools (code, MCP servers, documents,
 read-only queries) and the chosen model judges them. A `codex/` analyst with `analysis-mcp`
 needs no split: it reads the repo and calls the MCP tools you list (from your Codex config)
-itself. The ledger and the wave gate summary
-record what each model found, kept and cost, so you can compare models on your own code. Rules:
+itself; `plan-reviewer-mcp` does the same for a `codex/` plan reviewer. The ledger and the
+wave gate summary record what each model found, kept and cost, so you can compare models on your own code. Rules:
 `external-models`.
 
 ### House conventions

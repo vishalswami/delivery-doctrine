@@ -2,6 +2,7 @@
 # Send work to a non-Claude model and print its answer.
 #   doctrine-external review <package> --model <id> --slice <file> [--report <file>] [--profile <skill>]...
 #   doctrine-external plan <spec folder> --model <id> --problem <file> [--context <file>]... [--dir <base>]
+#                         [--mcp <server>[:tool,tool]]...
 #   doctrine-external ask --model <id> --question <text|@file> --context <file>... [--dir <repo>]
 #                         [--mcp <server>[:tool,tool]]...   (codex/ only: MCP servers from ~/.codex/config.toml)
 # The provider comes from the id's prefix:
@@ -11,6 +12,8 @@
 #                                login; its user config (MCP servers, providers) is not loaded, it
 #                                gets an allowlisted environment (add names with DOCTRINE_CODEX_ENV=A,B),
 #                                and its shell only the core one
+#   codex/openrouter/<vendor>/<model>  an OpenRouter model run inside `codex exec` as above (reads --dir,
+#                                may use --mcp), billed to OPENROUTER_API_KEY, the one key codex then sees
 # Any id may end in @<effort> (none, minimal, low, medium, high, xhigh): the model's reasoning
 # effort. codex/ defaults to medium, since its user config (and any effort set there) is skipped.
 # Keys come from the environment only and are never printed.
@@ -24,6 +27,7 @@ ROOT = os.environ["DOCTRINE_PLUGIN_ROOT"]
 PROVIDERS = {
     "openrouter": ("OPENROUTER_API_KEY", os.environ.get(
         "DOCTRINE_OPENROUTER_URL", "https://openrouter.ai/api/v1/chat/completions")),
+    "codex/openrouter": ("OPENROUTER_API_KEY", None),
     "openai": ("OPENAI_API_KEY", os.environ.get(
         "DOCTRINE_OPENAI_URL", "https://api.openai.com/v1/chat/completions")),
     "codex": (None, None),
@@ -110,15 +114,18 @@ EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh")
 
 
 def parse_model(raw):
-    m = re.fullmatch(r"(openrouter|openai|codex)/([\w.:-]+(?:/[\w.:-]+)?)(?:@([^/@]+))?", raw.strip())
-    if not m or (m.group(1) != "openrouter" and "/" in m.group(2)):
-        fail(2, f"bad model id: {raw} (want openrouter/<vendor>/<model>, openai/<model> or codex/<model>,"
-                " optionally @<effort>)")
+    m = re.fullmatch(r"(codex/openrouter|openrouter|openai|codex)/([\w.:-]+(?:/[\w.:-]+)?)(?:@([^/@]+))?", raw.strip())
+    if not m or ("/" in m.group(2) and not m.group(1).endswith("openrouter")) or \
+            (m.group(1) == "codex/openrouter" and "/" not in m.group(2)):
+        fail(2, f"bad model id: {raw} (want openrouter/<vendor>/<model>, openai/<model>, codex/<model> or"
+                " codex/openrouter/<vendor>/<model>, optionally @<effort>)")
     effort = m.group(3)
     if effort and effort not in EFFORTS:
         fail(2, f"bad reasoning effort @{effort} (want one of {', '.join(EFFORTS)})")
-    if m.group(1) == "codex" and not effort:
+    if m.group(1).startswith("codex") and not effort:
         effort = "medium"
+    if m.group(1) == "codex/openrouter":
+        return "codex", "openrouter/" + m.group(2), effort
     return m.group(1), m.group(2), effort
 
 
@@ -234,10 +241,41 @@ def mcp_overrides(specs):
     return [arg for item in out for arg in ("-c", item)], keep, extra
 
 
+OPENROUTER_BASE = os.environ.get("DOCTRINE_OPENROUTER_BASE", "https://openrouter.ai/api/v1").rstrip("/")
+
+
+def context_window(model):
+    for name in dict.fromkeys([model, model.split(":")[0]]):
+        url = f"{OPENROUTER_BASE}/models/{name}/endpoints"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                sizes = [e.get("context_length") for e in json.load(r)["data"]["endpoints"]]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, http.client.HTTPException) as e:
+            fail(4, f"cannot read the context window from {url}: {e}")
+        sizes = [n for n in sizes if isinstance(n, int) and n > 0]
+        if sizes:
+            return min(sizes)
+    fail(4, f"OpenRouter lists no endpoints for {model}, so its context window is unknown and codex would"
+            " compact too early; use an id with listed endpoints (not a router such as openrouter/auto)")
+
+
+def via_openrouter(model):
+    return ["-c", 'model_providers.openrouter.name="OpenRouter"',
+            "-c", f"model_providers.openrouter.base_url={json.dumps(OPENROUTER_BASE)}",
+            "-c", 'model_providers.openrouter.env_key="OPENROUTER_API_KEY"',
+            "-c", 'model_providers.openrouter.wire_api="responses"', "-c", 'model_provider="openrouter"',
+            "-c", f"model_context_window={context_window(model)}"]
+
+
 def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
+    label, via = "codex/" + model, model.startswith("openrouter/")
+    if via:
+        model = model[len("openrouter/"):]
+        extra = dict(extra, OPENROUTER_API_KEY=os.environ["OPENROUTER_API_KEY"])
+    gateway = via_openrouter(model) if via else []
     with tempfile.TemporaryDirectory() as tmp:
         last = os.path.join(tmp, "last.md")
-        cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec", "-m", model, "-c", f'model_reasoning_effort="{effort}"', "-s", "read-only",
+        cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec"] + gateway + ["-m", model, "-c", f'model_reasoning_effort="{effort}"', "-s", "read-only",
                "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
                "-c", 'shell_environment_policy.inherit="core"', "-o", last] + mcp + ["-"]
         allow = ENV_ALLOW | keep | {n.strip() for n in os.environ.get("DOCTRINE_CODEX_ENV", "").split(",") if n.strip()}
@@ -258,11 +296,13 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
             proc.wait()
             fail(5, f"no answer within {timeout:g} s")
         if proc.returncode != 0:
-            fail(4, f"codex exited {proc.returncode}: {(err or out).strip()[-300:]}")
+            fail(4, f"codex exited {proc.returncode} ({label}): {(err or out).strip()[-300:]}")
         text = open(last, encoding="utf-8", errors="replace").read().strip() if os.path.exists(last) else ""
     if not text:
-        fail(6, f"empty answer from codex/{model}")
-    return text, False, "Codex login"
+        fail(6, f"empty answer from {label}")
+    used = re.search(r"tokens used:?\s*([\d,]+)", err or "")
+    note = "OpenRouter key via Codex" if via else "Codex login"
+    return text, False, note + (f", {used.group(1)} tokens" if used else "")
 
 
 def main():
@@ -270,7 +310,7 @@ def main():
     sub = p.add_subparsers(dest="mode", required=True)
     for mode in ("review", "plan", "ask"):
         s = sub.add_parser(mode)
-        s.add_argument("--model", required=True, help="openrouter/<vendor>/<model>, openai/<model> or codex/<model>")
+        s.add_argument("--model", required=True, help="openrouter/<vendor>/<model>, openai/<model>, codex/<model> or codex/openrouter/<vendor>/<model>")
         s.add_argument("--profile", action="append", default=[], help="a skill by name (go-style) or path (repeatable)")
         s.add_argument("--timeout", type=positive, default=600,
                        help="seconds per attempt (default 600; HTTP retries up to 3 attempts)")
@@ -288,17 +328,19 @@ def main():
         else:
             s.add_argument("--question", required=True, help="the question, or @file")
             s.add_argument("--context", action="append", default=[], help="a retrieval file (repeatable)")
+        if mode != "review":
             s.add_argument("--mcp", action="append", default=[],
                            help="codex/ only: an enabled MCP server from ~/.codex/config.toml with :tool,tool "
                                 "(or enabled_tools set there); only those tools load")
     a = p.parse_args()
 
     provider, model, effort = parse_model(a.model)
+    gateway = "codex/openrouter" if provider == "codex" and model.startswith("openrouter/") else provider
     if a.out and not os.path.isdir(os.path.dirname(os.path.abspath(a.out))):
         fail(2, f"--out directory does not exist: {os.path.dirname(os.path.abspath(a.out))}")
     if not os.path.isdir(a.dir):
         fail(2, f"--dir is not a directory: {a.dir}")
-    env_key = PROVIDERS[provider][0]
+    env_key = PROVIDERS[gateway][0]
     if env_key and not os.environ.get(env_key):
         fail(3, f"{env_key} is not set; the run is skipped")
     specs = getattr(a, "mcp", [])
