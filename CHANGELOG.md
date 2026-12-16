@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.0
+
+- `codex/openrouter/<vendor>/<model>` runs an OpenRouter model inside Codex: it reads the code
+  read-only and can call MCP tools, billed to `OPENROUTER_API_KEY`. Its context window comes from
+  OpenRouter, so Codex does not compact early. Every `codex/` run's tail now gives the tokens
+  it used.
+- `plan-reviewer-mcp: <server> (<tool>, ...)` gives a `codex/` plan reviewer MCP tools, like
+  `analysis-mcp`; `doctrine-external plan` takes `--mcp`.
+
 ## 0.8.0
 
 - **Plan reviewer.** `plan-reviewer: <id>` in a profile's `## Models` has a non-Claude model review
