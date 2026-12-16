@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.3
+
+- **The doctrine reaches the session in full again.** Claude Code keeps a session-start hook's
+  output only up to about 10 KB; a longer one became a 2 KB preview and a file path nobody
+  opened. A session whose doctrine plus profiles passed that size saw only the doctrine's first
+  2 KB and none of the profiles. The injection is now five hook commands (the doctrine in
+  two parts, then the personal, team and local profiles), each under 9,000 bytes; a longer
+  profile ends with where to read on. `tests/inject.py` holds the limit in CI.
+
 ## 0.9.2
 
 - `doctrine-external` finds a key missing from the environment in the macOS Keychain (service
