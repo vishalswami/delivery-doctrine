@@ -3,6 +3,14 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.4
+
+- `codex/` runs report their tokens (in, cached, out) from Codex's event stream, and
+  `codex/openrouter/` runs their cost at OpenRouter's list price (it matched the charge to the
+  cent in a test run). Every run that reaches the model, failed ones included, is appended to
+  `~/.claude/doctrine-metrics/external.jsonl` with model, mode, exit, seconds, tokens and cost;
+  `DOCTRINE_METRICS_DIR` moves it, `off` turns it off.
+
 ## 0.9.3
 
 - **The doctrine reaches the session in full again.** Claude Code keeps a session-start hook's
