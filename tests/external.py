@@ -32,7 +32,8 @@ class Fake(http.server.BaseHTTPRequestHandler):
         if self.path.endswith("/models/google/gemini-4-neon:free/endpoints") or "/models/openrouter/auto/" in self.path:
             status, raw = 200, json.dumps({"data": {"endpoints": []}}).encode()
         elif "/models/google/gemini-4-neon/endpoints" in self.path:
-            status, raw = 200, json.dumps({"data": {"endpoints": [{"context_length": 2097152},
+            status, raw = 200, json.dumps({"data": {"endpoints": [{"context_length": 2097152, "pricing": {"prompt": "0.0000054", "completion": "0.000027", "input_cache_read": "0.00000027"}},
+                                                                  {"context_length": 1048576, "pricing": {"prompt": "0.0000015", "completion": "0.0000075"}},
                                                                   {"context_length": 1048576}]}}).encode()
         else:
             status, raw = 404, b'{"error": "no such model"}'
@@ -58,7 +59,8 @@ def run(root, port, args, key=KEY, script=(), extra_env=None, cwd=None):
            "DOCTRINE_OPENAI_URL": f"http://127.0.0.1:{port}/v1/chat/completions",
            "DOCTRINE_OPENROUTER_BASE": f"http://127.0.0.1:{port}/api/v1",
            "DOCTRINE_CODEX": os.path.join(root, "fake-codex"), "OPENAI_API_KEY": KEY,
-           "DOCTRINE_SECURITY": os.path.join(root, "fake-security")}
+           "DOCTRINE_SECURITY": os.path.join(root, "fake-security"),
+           "DOCTRINE_METRICS_DIR": os.path.join(root, "metrics")}
     env.update(extra_env or {})
     if key:
         env["OPENROUTER_API_KEY"] = key
@@ -180,7 +182,8 @@ args="$*"; out=""
 while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
 printf '%s\n' "$args" > "$CODEX_ARGS"; cat > "$CODEX_STDIN"; env | grep -c "^OPENAI_API_KEY=\\|^OPENROUTER_API_KEY=" > "$CODEX_ARGS.keys" || true; env > "$CODEX_ARGS.env"
 case "${CODEX_MODE:-ok}" in
-  ok) printf '%s' "codex says: With fixes" > "$out"; printf 'tokens used\n17,218\n' >&2 ;;
+  ok) printf '%s' "codex says: With fixes" > "$out"
+      printf '%s\n' '{"type":"thread.started"}' '{"type":"turn.completed","usage":{"input_tokens":17218,"cached_input_tokens":6431,"output_tokens":146}}' ;;
   fail) echo "not logged in" >&2; exit 1 ;;
   leak) printf 'key is %s' "$OPENROUTER_API_KEY" > "$out" ;;
   leakfail) echo "auth failed for $OPENROUTER_API_KEY" >&2; exit 1 ;;
@@ -201,7 +204,7 @@ esac
             if open(cargs + ".keys").read().strip() != "0":
                 problems.append("codex saw an API key in its environment")
             return problems + (["an HTTP request was sent"] if Fake.seen else [])
-        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login, 17,218 tokens"], key="",
+        case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login, 17,218 in (6,431 cached), 146 out"], key="",
              extra_env=cenv, check=codex_shape)
         case("codex failure exits 4", cbase, 4, [], ["codex exited 1", "not logged in"], extra_env=dict(cenv, CODEX_MODE="fail"))
         case("codex timeout exits 5", cbase + ["--timeout", "1"], 5, [], ["no answer within 1 s"], extra_env=dict(cenv, CODEX_MODE="hang"))
@@ -378,7 +381,7 @@ esac
                 problems.append("another key reached codex")
             return problems + (["a chat request was sent"] if Fake.seen else [])
         case("codex/openrouter runs the model inside codex", vbase, 0,
-             ["codex says", "[plan by codex/openrouter/google/gemini-4-neon@medium: OpenRouter key via Codex, 17,218 tokens"],
+             ["codex says", "[plan by codex/openrouter/google/gemini-4-neon@medium: OpenRouter key via Codex, 17,218 in (6,431 cached), 146 out, about $0.06 at list price"],
              extra_env=cenv, check=via_shape)
         case("codex/openrouter without the key exits 3", vbase, 3, [], ["OPENROUTER_API_KEY is not set"], key="",
              extra_env=cenv)
@@ -426,6 +429,21 @@ esac
         os.chmod(kfile, 0o600)
         case("an inline comment in the keys file is not part of the key", base, 0, [REVIEW], key="", check=bearer)
         os.remove(kfile)
+        log = os.path.join(root, "metrics", "external.jsonl")
+
+        def last_logged():
+            with open(log) as f:
+                return json.loads(f.read().splitlines()[-1])
+        case("a run is logged with its cost", base, 0, [REVIEW],
+             check=lambda: [] if (r := last_logged())["exit"] == 0 and r["cost_usd"] == 0.0123 and r["model"] ==
+             "openrouter/google/gemini-4-neon" and r["mode"] == "review" else [f"logged {last_logged()}"])
+        case("a codex/openrouter run logs an estimate", vbase, 0, ["codex says"], extra_env=cenv,
+             check=lambda: [] if (r := last_logged())["cost_estimated"] and r["cost_usd"] == 0.0639 and r["cached"] == 6431
+             else [f"logged {last_logged()}"])
+        case("a failed run is logged with its exit", base, 4, [], ["HTTP 503"], script=[(503, {})] * 3,
+             check=lambda: [] if last_logged()["exit"] == 4 else [f"logged {last_logged()}"])
+        case("logging can be turned off", base, 0, [REVIEW], extra_env={"DOCTRINE_METRICS_DIR": "off"},
+             check=lambda: [] if last_logged()["exit"] == 4 else ["logged while off"])
         cases = len(counted)
     server.shutdown()
     for failure in failures:

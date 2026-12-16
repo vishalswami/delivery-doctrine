@@ -113,8 +113,8 @@ the delivery loop does. An answer marked TRUNCATED is partial: use what it has a
 Ledger, one line per run: `S3 second review: <id> <verdict>, <n> findings, <k> kept, <b> both,
 <cost>`, `plan review: <id> <verdict>, <n> findings, <k> kept, <d> against the method, <cost>`
 (a failed run: `plan review: <id> failed, exit <n>`) or `research <topic>: <id>, <confidence>,
-<rounds> rounds, <k> of 2 references held, <cost>`.
-The wave gate's Observations give one line per model: findings raised and kept, kept ones the
-critic missed, research answers that held, cost. That is how the user compares models and tunes
-the settings. The wave gate's PR list marks each PR `second review: <id>[, <id>]` or
-`no second review`, so the user can see which PRs no outside model has read.
+<rounds> rounds, <k> of 2 references held, <cost>`; cost from the run's last line (all runs:
+`~/.claude/doctrine-metrics/external.jsonl`). The wave gate's Observations give one line per model:
+findings raised and kept, kept ones the critic missed, research answers that held, cost. That is
+how the user compares models. The wave gate's PR list marks each PR `second review: <id>[, <id>]`
+or `no second review`, showing which PRs no outside model has read.
