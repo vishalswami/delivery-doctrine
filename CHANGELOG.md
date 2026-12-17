@@ -3,6 +3,14 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.6
+
+- Close-out lists each behavior the build changed (events, endpoints, tables, flags, states) and
+  `git grep`s every doc outside the spec folder for it: other specs, READMEs, runbooks and
+  context files that still describe the old behavior, by its old or new names, are fixed in the same PR (an ADR gets a
+  pointer, not a rewrite). The verify reviewer checks that list too, and plan.md's Status line is
+  checked against the release state again when the PR opens.
+
 ## 0.9.5
 
 - Gate 2 opens with the plan-critic's verdict and each plan reviewer's line; a plan shown without
