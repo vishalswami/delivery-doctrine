@@ -3,6 +3,37 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.10.0
+
+- Critic: when spec compliance fails, stages 2 and 3 still run on the whole diff. Its Java
+  profile list adds readable-java-style, gwt-testing and spring-boot.
+- Delivery loop:
+  - BASE is the branch slices.md names when the plan stacks on one; slices.md records it.
+  - The dispatch gives the app's port, or says the lead starts the app after merge.
+  - The lead pushes each fix after the first push; a thread is resolved once its fix is on
+    the PR.
+  - The wave gate's go-ahead covers the PRs shown; a resumed parked slice shows its own PR
+    before it merges.
+  - At the cap, a Critical is never deferred; before the cap the lead rules only on an
+    implementer's evidence.
+  - After the last wave, the whole acceptance suite runs once against the running app.
+  - Commit modes moved to `references/commit-modes.md`.
+- Every slice but a trivial one gets a critic; a slice stays one implementer, on the deep tier
+  when it holds domain code.
+- Low gear: one approval covers Gates 1 and 2 (the walking skeleton named at Gate 1); BASE is
+  recorded before the first commit and the critic reviews the committed slice; a team-mode PR
+  merges on the user's go-ahead, and the house lint applies in team mode. The second reviewer
+  runs in full gear only.
+- DOCTRINE and fast-path name grill-brownfield for existing code. grill-fast says where the
+  Gate 1 documents go. The plan-critic gets the repository profile. The walking skeleton
+  passes before any feature that builds on it.
+- Tests: "run the tests that cover the change" everywhere; pytest marker runs take a target;
+  test-first allows the `test_`/`Test` prefix a runner requires.
+- `doctrine-wait-pr` reports a review that has not settled yet alongside whatever event ends
+  the wait (GREEN, NO_CHECKS, another PR's event, TIMEOUT).
+- `doctrine-external`: Codex error events come before its stderr warnings in error messages,
+  and Codex runs with `approval_policy="never"`.
+
 ## 0.9.6
 
 - Close-out lists each behavior the build changed (events, endpoints, tables, flags, states) and
@@ -21,19 +52,15 @@ delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart yo
 ## 0.9.4
 
 - `codex/` runs report their tokens (in, cached, out) from Codex's event stream, and
-  `codex/openrouter/` runs their cost at OpenRouter's list price (it matched the charge to the
-  cent in a test run). Every run that reaches the model, failed ones included, is appended to
+  `codex/openrouter/` runs their cost at OpenRouter's list price. Every run that reaches the model, failed ones included, is appended to
   `~/.claude/doctrine-metrics/external.jsonl` with model, mode, exit, seconds, tokens and cost;
   `DOCTRINE_METRICS_DIR` moves it, `off` turns it off.
 
 ## 0.9.3
 
-- **The doctrine reaches the session in full again.** Claude Code keeps a session-start hook's
-  output only up to about 10 KB; a longer one became a 2 KB preview and a file path nobody
-  opened. A session whose doctrine plus profiles passed that size saw only the doctrine's first
-  2 KB and none of the profiles. The injection is now five hook commands (the doctrine in
-  two parts, then the personal, team and local profiles), each under 9,000 bytes; a longer
-  profile ends with where to read on. `tests/inject.py` holds the limit in CI.
+- The session-start injection is five hook commands (the doctrine in
+  two parts, then the personal, team and local profiles), each under 9,000 bytes, below Claude Code's ~10 KB
+  per-hook limit; a longer profile ends with where to read on.
 
 ## 0.9.2
 
