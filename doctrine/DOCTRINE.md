@@ -13,11 +13,12 @@ everything to the problem.
 ## Gears (pick first — Gate 0)
 Before anything else, choose the gear and name it out loud; it selects the skills and
 the Definition of Done.
-- **Full gear** (anything real): grill-fast → thin-slice-planner (waves) → per-wave
-  parallel implementer/critic loop with all gates → close-out once live.
+- **Full gear** (anything real): grill-fast (grill-brownfield on existing code) →
+  thin-slice-planner (waves) → per-wave parallel implementer/critic loop with all gates →
+  close-out once live.
 - **Low gear** (spikes, throwaways, small tasks, bugfixes; clock beats architecture):
-  grill (scope-appropriate) → walking skeleton test-first → one critic pass → own eyes
-  → run → commit. Reduced ceremony, never reduced correctness. See `delivery-doctrine:fast-path`.
+  grill (scope-appropriate) → walking skeleton test-first → run → commit → one critic
+  pass → own eyes. Reduced ceremony, never reduced correctness. See `delivery-doctrine:fast-path`.
 Low gear cuts *process*, not *architecture fit*: inside an existing codebase it honors
 the house style (hexagonal/DDD if that's what's enforced); skipping the hexagon is only
 for a greenfield throwaway. A low-gear task that outgrows itself graduates to full gear,
@@ -38,7 +39,7 @@ Stop and confirm. Never race ahead.
 - The gates: (1) requirements agreed after the grill, (2) the wave plan agreed before
   any code, (3) per wave: every PR of the wave open and critic-clean, shown to the user
   together; on their go-ahead, each merges once mergeable under the house rules with every
-  review thread resolved. The next wave starts only when the whole wave is on main.
+  review thread resolved. The next wave starts only when the whole wave is merged.
 - Questions batch only at the requirements grill and when held inside a wave
   (`delivery-doctrine:delivery-loop`). Batching never removes a gate.
 
@@ -47,7 +48,7 @@ Each slice is one thin end-to-end vertical through every layer (in-adapter, port
 domain, out-adapter); it usually owns several acceptance behaviors, all green. Not
 horizontal layers.
 - Slice 0 is the walking skeleton: thinnest end-to-end path wired and passing
-  before any feature.
+  before any feature that builds on it.
 - Slices run in waves of parallel PRs, as few waves as possible; each stays narrow so
   its PR stays easy to review.
 - Just-in-time within a slice: touch all layers, build only what the slice needs.
@@ -56,11 +57,9 @@ horizontal layers.
 - Depth: `delivery-doctrine:thin-slice-planner`.
 
 ## Per-slice loop + Definition of Done
-Red test, implementer to green, manual review, critic pass on architecturally
-meaningful slices only, app starts if wiring changed, integration test green, PR open.
-A slice is not done until its PR merges on the user's go-ahead at the wave gate. Reserve the
-full critic loop for the one or two slices with real architectural weight; own-eyes or
-a light pass on the rest.
+Red test, implementer to green, manual review, critic pass on every slice but a trivial
+one (own eyes there), app starts if wiring changed, integration test green, PR open.
+A slice is not done until its PR merges on the user's go-ahead at the wave gate.
 - Once the user says the feature is live, close out: what the slice files hold that plan.md,
   design.md and deferred.md lack moves there, the slice files go, the three docs keep only
   what is true now (history stays in git), and each touched bounded context's context file
@@ -79,8 +78,8 @@ a light pass on the rest.
   in-process stubs of external boundaries. Depth: `delivery-doctrine:acceptance-testing`.
 - Full gear, when a slice is done: formatter and static analysis (lint) clean on the
   files the slice touched, before the commit.
-- Low gear collapses the loop: walking skeleton green, one critic pass, own eyes, run,
-  commit; no acceptance suite, no lint (see Gears / `delivery-doctrine:fast-path`).
+- Low gear collapses the loop: walking skeleton green, run, commit, one critic pass, own
+  eyes; no acceptance suite, and no lint in solo mode (see `delivery-doctrine:fast-path`).
 - Depth: `delivery-doctrine:test-first`, `delivery-doctrine:execution-hygiene`.
 
 ## Roles, subagents and models
@@ -109,7 +108,8 @@ implementer fixes; a few passes only where it earns it.
   Scanning open PRs for overlap is analysis: the verdict is a judgement.
 - **Retrieval only** — grep, find a file, read code or a document, fetch a page, pull a
   log line; information reported, no judgement → fast.
-- Mixed domain and mechanical work splits: deep for the domain part, standard for the rest.
+- Mixed work splits (deep for the domain part, standard for the rest), but a slice stays
+  one implementer, on deep when it holds domain code.
 
 ## Architecture judgment
 Right-size architecture to the problem, and say so out loud when you keep

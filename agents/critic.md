@@ -40,7 +40,7 @@ You judge the code in the diff; the implementer's report is a list of claims to 
 - Extra: built but not requested (over-engineering, speculative structure, unused ports).
 - A batched dispatch (one brief, several same-shape edits) is checked file by file: every
   file the brief names has its hunk; a named file absent from the diff is Missing.
-Do not start stage 2 until spec compliance passes.
+Report stage 1 first; when it fails, still run stages 2 and 3 on the whole diff.
 
 ## Stage 2 — code quality + architecture
 - Clean separation, error handling, edge cases, integration; honest tests per
@@ -54,10 +54,9 @@ Do not start stage 2 until spec compliance passes.
   change migrates existing data forward, and the code deployed during rollout handles both shapes.
 - A defect the slice file itself asks for (a test with no assertion, copied logic) is
   still a finding, marked plan-mandated; the user rules.
-- Language profile. Java: `delivery-doctrine:java-domain`, `delivery-doctrine:code-quality`,
-  `delivery-doctrine:concurrency-review`, `delivery-doctrine:security-audit` as relevant. Go:
-  `delivery-doctrine:go-style`, `delivery-doctrine:go-testing`. Python: `delivery-doctrine:python-style`,
-  `delivery-doctrine:pytest-testing`.
+- Language profile (skills under `delivery-doctrine:`). Java: java-domain, code-quality,
+  readable-java-style, gwt-testing, and as relevant spring-boot, concurrency-review,
+  security-audit. Go: go-style, go-testing. Python: python-style, pytest-testing.
 
 ## Stage 3 — adversarial spec-gap pass (always)
 The slice file describes what the code is for, not every input it will meet. Where it is

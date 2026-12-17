@@ -20,7 +20,7 @@ its own git worktree. A plan-critic agent checks the plan against the problem fi
 approve it before any code is written.
 
 Each implementer writes a failing test, makes it pass and commits; the lead opens the PR. A critic agent reviews
-the slices that carry real design weight. If your profile names one, a non-Claude model (through
+every slice but a trivial one. If your profile names one, a non-Claude model (through
 Codex, OpenRouter or OpenAI) reviews beside the critic and the plan-critic, as a second opinion. When a wave's PRs are all open, you see them
 together; on your go-ahead they merge, and the next wave starts. When the feature is live,
 **close-out** folds the per-slice build notes into three lasting docs (plan, design, deferred
@@ -43,8 +43,8 @@ flowchart TD
 ```
 
 **Two gears.** *Full gear* is the flow above, for anything real. *Low gear* is for spikes, small
-tasks and bug fixes: a short grill, a walking skeleton test-first, one critic pass, run,
-commit. Low gear cuts ceremony, never correctness or architecture fit.
+tasks and bug fixes: a short grill, a walking skeleton test-first, run, commit,
+one critic pass. Low gear cuts ceremony, never correctness or architecture fit.
 
 **Gates are hard stops.** At each gate the agent shows the result and waits. Silence, a partial
 answer or "looks fine, but…" is not a yes.

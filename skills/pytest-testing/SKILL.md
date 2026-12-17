@@ -72,7 +72,8 @@ def test_given_a_saved_order_when_getting_it_then_returned(store: OrderStore) ->
 - One act per test; split a test module past ~800 lines by behavior.
 - A test that boots infrastructure (a database, a broker) carries a registered marker
   (`markers = ["integration: boots real infrastructure"]` under `[tool.pytest.ini_options]`)
-  or lives in its own directory, so the loop runs `-m "not integration"` and stays hermetic.
+  or lives in its own directory, so the loop runs `pytest <touched test file> -m "not integration"`
+  and stays hermetic.
 
 ## Test-first pairing
 The loop is `delivery-doctrine:test-first`'s: RED for the right reason (an assertion, not

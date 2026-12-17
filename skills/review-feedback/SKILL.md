@@ -65,7 +65,7 @@ gh api graphql -f query='query($o:String!,$r:String!,$n:Int!){repository(owner:$
 gh api graphql -f query='mutation($t:ID!){resolveReviewThread(input:{threadId:$t}){thread{isResolved}}}' -f t=<thread-id>
 ```
 The first query maps each thread id to its first comment's `databaseId`, the id the reply
-call takes. A fixed thread is resolved at once. A thread you pushed back on is resolved when
+call takes. A fixed thread is resolved once its fix is on the PR. A thread you pushed back on is resolved when
 the reviewer accepts the reasoning, or by the user's ruling (at the wave gate, or in the
 follow-up that names the PR).
 

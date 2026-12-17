@@ -17,9 +17,10 @@ subagent — small scope means no isolation overhead and its replies stay visibl
 doctrine's execution rule; `delivery-doctrine:delivery-loop`, Inline mode).
 
 ## The flow
-1. **Grill with `delivery-doctrine:grill-fast`, scope-appropriate.** Run the `delivery-doctrine:grill-fast` skill even in
-   low gear — a small task shrinks the grill naturally; it does not remove it. Lock
-   what's being built and its acceptance check.
+1. **Grill, scope-appropriate**: `delivery-doctrine:grill-fast`, or `delivery-doctrine:grill-brownfield`
+   on existing code, even in low gear — a small task shrinks the grill; it does not remove it.
+   Lock what's being built, its acceptance check and the walking skeleton in one line: one
+   approval covers Gates 1 and 2.
 2. **Walking skeleton, test-first.** Inline, this session is the implementer, so first load
    the language profile it would: Go → `delivery-doctrine:go-style`, `delivery-doctrine:go-testing`;
    Python → `delivery-doctrine:python-style`, `delivery-doctrine:pytest-testing`; Java →
@@ -33,13 +34,14 @@ doctrine's execution rule; `delivery-doctrine:delivery-loop`, Inline mode).
    camelCase name like `receiptsAddAndSalesRemoveInTimestampOrder` is NOT compliant;
    restructure to
    `given_receipts_and_sales_when_replayed_in_timestamp_order_then_balance_applies_in_order`.
-3. **One critic pass, then own eyes.** Dispatch the critic once (spec, quality,
-   adversarial spec-gap); fix findings; then your own eye-pass. No iterate-to-cap loop.
-4. **Run and commit.** Acceptance green (the test you wrote, by name), the app started
-   if wiring changed (a walking skeleton usually is wiring), commit the green thread with
-   a clear message. In team mode, commit on a branch and PR per `delivery-doctrine:delivery-loop`'s commit
-   modes — house lint/CI gates apply regardless of gear. Follow `delivery-doctrine:execution-hygiene`
-   when running tests or any long command.
+3. **Run and commit.** Record BASE (`git rev-parse HEAD`) before the first commit. Acceptance
+   green (the test you wrote, by name), the app started if wiring changed (a walking skeleton
+   usually is wiring), commit the green thread with a clear message (on a branch in team mode,
+   house lint clean; `delivery-doctrine:delivery-loop`).
+4. **One critic pass, then own eyes.** Dispatch the critic once on the committed range (spec,
+   quality, adversarial spec-gap); fix findings as new commits; then your own eye-pass. No
+   iterate-to-cap loop. In team mode, open the PR; it merges on the user's go-ahead. Follow
+   `delivery-doctrine:execution-hygiene` when running tests or any long command.
 
 ## What low gear drops (vs full gear)
 - The wave plan and MVP/deferrals ceremony (`delivery-doctrine:thin-slice-planner` emits just the

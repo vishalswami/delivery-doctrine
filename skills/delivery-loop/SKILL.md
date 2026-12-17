@@ -28,14 +28,8 @@ A question asked while other work runs gets buried under the next notifications.
 - What the lead can rule on itself is a ruling (a ledger line) for the wave gate summary.
 
 ## Commit modes (picked with the gear at Gate 0)
-- **Solo** (take-homes, demos, spikes; the default with no shared repo): local `git init`, no
-  remote. It overrides a project's git ban only when the ban states no reason. The loop runs
-  locally: the gate is every branch critic-clean; on the go-ahead each merges into local main
-  and its tests rerun on the merged tree before cleanup.
-- **Team** (a repo with a PR workflow): a branch per slice off the house base branch, one PR
-  per slice, the house conventions for branch names, messages, PR titles and labels.
-- Both: one commit per green slice (its tests and integration green; never red or broken),
-  saying what changed ("Reject expired JWT with 401"); no "wip", slice, round or review labels.
+**Solo** (local repo, no remote; the default without a shared repo) or **team** (a branch and
+PR per slice, house conventions). Read `references/commit-modes.md` before the first commit.
 
 ## Build scratch and ledger
 `build-scratch <spec-folder>` prints the lead's scratch dir: git-ignored, at the main
@@ -56,19 +50,20 @@ Once context is compacted, the ledger and `git log` outrank recollection: a slic
 line and its commits is never redone. Close-out deletes the dir.
 
 ## Per-wave loop
-1. **Start.** Every slice of the wave starts off the house base, one implementer each, all
-   dispatched in one message so they run in parallel. `git fetch`, then record BASE:
-   `git rev-parse origin/<default>`, or local `main` (checked out) with no remote; never
-   `HEAD~1`. Before a build's first dispatch, read `references/worktrees.md` (where worktrees
-   branch from, the grill's base worktree, setup). On a 429, retry; never widen.
+1. **Start.** Every slice of the wave starts off BASE, one implementer each, all dispatched in
+   one message so they run in parallel. `git fetch`, then record BASE: the branch slices.md
+   names when the plan stacks on one, else `git rev-parse origin/<default>` (local `main` with
+   no remote); never `HEAD~1`. Before a build's first dispatch, read `references/worktrees.md`
+   (where worktrees branch from, the grill's base worktree, setup). On a 429, retry; never widen.
 2. **Dispatch** content: where the slice fits, in a line; the slice file path ("read this
    first; its values are exact"); interfaces from merged slices the file cannot know; the
    lead's ruling on any ambiguity; the slice number (it names the report); `model` per the
    doctrine's task-type binding (turn count beats token price: a cheaper model taking three
-   times the turns costs more); one line repeating the test rule (run the tests that cover
-   what you change, by name; full suites are CI's). The implementer picks those tests; the
-   brief never widens them. Never pasted history or another slice's report. Same-shape edits
-   across files (one field on five DTOs) go in one standard-tier dispatch naming each.
+   times the turns costs more); the app's own port, or "the lead starts the app after merge";
+   one line repeating the test rule (run the tests that cover what you change, by name; full
+   suites are CI's). The implementer picks those tests; the brief never widens them. Never
+   pasted history or another slice's report. Same-shape edits across files (one field on five
+   DTOs) go in one standard-tier dispatch naming each.
 3. **Worktree cost**: install only what the slice needs (`references/worktrees.md`).
 4. **Wait** on completion notifications, never a poll; meanwhile ledger, packages, reports.
 5. **Report.** The return names the worktree, branch and report path. DONE is a claim:
@@ -94,26 +89,31 @@ line and its commits is never redone. Close-out deletes the dir.
    a fresh implementer (more capable if the first ran standard tier) with the findings and the
    report: the first could not see its own problem. Minors go to the ledger.
 8. **At the cap**, the lead rules on each open finding, a ledger line each: critic wrong →
-   the code stands; real but nothing builds on it → deferred; real and load-bearing → the
+   the code stands; real, not Critical, and nothing builds on it → deferred; otherwise the
    smallest unblocking change, carried into every dependent dispatch. Nothing is dropped
-   silently, and ruling before the cap is pre-judging under another name.
-9. **Push and PR** (team mode): the lead pushes once per slice after review and opens the PR.
-   Review bots run after push and do not replace the critic; their threads and human comments
-   follow `delivery-doctrine:review-feedback`, down to resolving each. A refused push means
-   someone else pushed: fetch and look, never force. A PR's worktree stays while it is open.
-   After the first push, read `references/pr-lifecycle.md`: the background waiter
-   (`doctrine-wait-pr`) and what each of its events asks for, merging, and cleanup.
+   silently. Before the cap the lead rules on a finding only on an implementer's evidence;
+   anything else is pre-judging under another name.
+9. **Push and PR** (team mode): the lead pushes after review and opens the PR, then pushes
+   each later fix; a thread is resolved once its fix is on the PR. Review bots run after push
+   and do not replace the critic; their threads and human comments follow
+   `delivery-doctrine:review-feedback`. A refused push means someone else pushed: fetch and
+   look, never force. A PR's worktree stays while it is open. After the first push, read
+   `references/pr-lifecycle.md`: the background waiter (`doctrine-wait-pr`), its events,
+   merging, and cleanup.
 10. **Wave gate.** When every slice of the wave is at an open, critic-clean PR or parked on a
    question, show one summary: the PRs; **Observations** (what the critics and runs showed
    that the user should know); **Decisions needed** (every held question, and every ruling
    made inside the wave with its why and cost if wrong, to confirm or overturn), each readable
    alone. It goes out as soon as the last slice reaches its PR, while CI and review bots still
    run: the user reviews in parallel. A fix that changes behavior, or a bot finding the lead
-   would not simply fix, waits for the user before its merge. On the go-ahead, merge, then
-   clean up the worktree and branch after each merge (`references/pr-lifecycle.md`).
-11. **Next wave** starts when every PR of this one is merged, all its slices off the new main.
+   would not simply fix, waits for the user before its merge. The go-ahead covers the PRs
+   shown; a parked slice, once resumed, shows its own PR for a go-ahead before it merges. Merge,
+   then clean up the worktree and branch after each merge (`references/pr-lifecycle.md`).
+11. **Next wave** starts when every PR of this one is merged, all its slices off the new BASE.
    A slice that cannot clear its wave moves to the next (PR to draft) with its dependents,
-   rebased when that wave starts; Gate 2 again only if a dependency or the plan changed.
+   rebased when that wave starts; Gate 2 again only if a dependency or the plan changed. After
+   the last wave, run the whole acceptance suite green against the running app, once
+   (`DOCTRINE_WIDE_TESTS=1`), and tell the user the feature is ready to go live.
 
 ## Inline mode
 Low gear and live sessions: the lead is the implementer, one slice after another on a branch

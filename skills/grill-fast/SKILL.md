@@ -79,12 +79,15 @@ gear, not a live session), end with one line: `Plan review: plan-critic + <id>[,
 "plan-critic only" to skip <id>.` (`delivery-doctrine:external-models`).
 
 ## Handoff
-On approval, a new bounded context gets its context file, written with the Gate 1
+On approval, write the Gate 1 documents to the spec folder (the repository profile names it;
+otherwise `docs/specs/<date>-<feature>/`): plan.md (a Status line, the requirements and
+acceptance tests), design.md (terms, domain shape, decisions), deferred.md (what is out).
+A new bounded context gets its context file, written with the Gate 1
 documents at the package path the design names (the walking skeleton builds the package
 there): the canonical terms and domain shape just agreed, and the feature's line (in
 delivery). Shape: `delivery-doctrine:grill-brownfield`'s CONTEXT-FILE.md. Then invoke `delivery-doctrine:thin-slice-planner` with the requirements + acceptance tests
 to produce the walking-skeleton-first wave plan. Gate 2 (wave plan
-agreed before any code) belongs to the planner.
+agreed before any code) belongs to the planner; in low gear, Gate 1's approval covers it.
 
 ## Reuse
 - Spirit, precision, recommend-an-answer: `delivery-doctrine:grill-brownfield`.

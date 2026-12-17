@@ -17,7 +17,7 @@ folder (Codex's sandbox can read the whole machine; it is told to stay in that f
 
 ## Settings
 In a profile's `## Models` (the personal profile usually; a repository profile wins):
-- `second-reviewer: <id>[, <id>]`: reviews each critic-reviewed slice beside the critic.
+- `second-reviewer: <id>[, <id>]`: reviews each critic-reviewed full-gear slice beside the critic.
 - `plan-reviewer: <id>[, <id>]`: reviews the wave plan beside the plan-critic, before Gate 2.
 - `analysis: <id>`: judges research questions from what a Claude retrieval subagent gathered.
 - `analysis-mcp` and `plan-reviewer-mcp: <server> (<tool>, <tool>)[; <server> (...)]`: for a
@@ -47,10 +47,10 @@ Keychain (service `delivery-doctrine`, account the variable's name) or the owner
 `~/.config/delivery-doctrine/keys`; never a profile, another file or a message.
 
 ## Second reviewer
-- Every slice the critic reviews, first pass only, beside the critic, one run per model, as a
-  Bash call with `run_in_background: true` (a review takes minutes); read `--out` when done:
-  `doctrine-external review <package> --model <id> --slice <slice file> --report <report>
-  --profile <each language profile the critic would load> --dir <worktree>
+- Every full-gear slice the critic reviews (not low gear or inline mode), first pass only, one
+  run per model, as a Bash call with `run_in_background: true` (a review takes minutes); read
+  `--out` when done: `doctrine-external review <package> --model <id> --slice <slice file>
+  --report <report> --profile <each language profile the critic would load> --dir <worktree>
   --out <scratch>/review-S<N>-<id with / as ->.md`
 - It sees the package, slice file, report, test-first, ddd-hexagonal-reviewer and the profiles
   named; a `codex/` model may also read the worktree. It never re-reviews.

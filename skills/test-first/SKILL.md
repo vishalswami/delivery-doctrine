@@ -53,7 +53,7 @@ Explicit Given-When-Then names: `given<Context>_when<Action>_then<Outcome>`.
   - camel/underscore mix (Java/JS/Kotlin): `givenExpiredToken_whenAuthenticate_thenRejected`
   - langs with string test names (Ruby/JS `it`, Go subtests): the string reads
     "given ... when ... then ..."
-- No `test`/`should` filler prefix; the framework marker already says it is a test.
+- No `test`/`should` filler prefix unless the runner requires one (`test_` in pytest, `Test` in Go).
 
 ```
 ✅ givenExpiredToken_whenAuthenticate_thenRejectedWith401

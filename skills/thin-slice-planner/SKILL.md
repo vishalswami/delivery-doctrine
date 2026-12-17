@@ -26,7 +26,7 @@ never from fatter slices.
 
 ## Process
 1. **Slice 0 = walking skeleton.** The thinnest end-to-end path wired and passing
-   before any feature: one request in, through all layers, one response out,
+   before any feature that builds on it: one request in, through all layers, one response out,
    proving the wiring. Not a feature. It also lands the shared seams later slices
    need — contracts, interfaces, any migration later slices share, registration points,
    wiring, and empty per-slice sections in shared docs — so they depend on it alone.
@@ -85,11 +85,11 @@ wave starts and produces for later waves. Wave-mates never build on each other's
 most they share is a contract pinned in this plan, which the consumer builds against a stub.
 
 Where it is written: the spec folder (the repository profile names it; otherwise
-`docs/specs/<date>-<feature>/`). The wave table, MVP vertical and deferrals go in
-`slices.md`, each slice in `slices/<N>-<name>.md`. On brownfield, read the code at the base
-the grill named; slices.md opens with its path (relative to the root, or `in place`) and sha.
-plan.md, design.md and deferred.md carry the Gate 1 requirements and design; the slice files
-are build notes that close-out removes.
+`docs/specs/<date>-<feature>/`). The wave table, MVP vertical and deferrals go in `slices.md`,
+each slice in `slices/<N>-<name>.md`. On brownfield, read the code at the base the grill named;
+slices.md opens with it: the branch, its path (relative to the root, or `in place`) and sha.
+plan.md, design.md and deferred.md carry the Gate 1 requirements and design; the slice files are
+build notes that close-out removes.
 
 ## Steps (optional)
 Only for a mechanical slice (a standard-tier dispatch) or a live session that wants a
@@ -99,15 +99,15 @@ pass; the commit. A step is done when it leaves one reasonable thing to write, n
 it holds the code; steps longer than the code they describe are a transcript.
 
 ## Low gear
-In low gear (`delivery-doctrine:fast-path`), skip the wave plan: emit only the walking
-skeleton (one, at most two slices, serial), and no MVP/deferrals section. JIT still applies.
+In low gear (`delivery-doctrine:fast-path`), skip the wave plan: the walking skeleton (one, at
+most two slices, serial) is named at Gate 1, whose approval covers Gate 2: no second stop.
 
 ## Plan-critic (full gear, not demos)
 Before Gate 2, dispatch the `plan-critic` agent (a fresh context that did NOT write the plan,
-given the base path from slices.md on brownfield) to check it against the actual problem
-statement: misses, drift, false dependencies, wave-mate collisions, interface mismatches and
-mandated defects; a profile's `plan-reviewer` runs beside it (`delivery-doctrine:external-models`).
-Fold the findings in before Gate 2. Low gear and live sessions skip it: the slice-walk stands in.
+given the repository profile, and on brownfield the base path from slices.md) to check it
+against the actual problem statement (the agent lists its checks); a profile's `plan-reviewer`
+runs beside it (`delivery-doctrine:external-models`). Fold the findings in before Gate 2. Low
+gear and live sessions skip it: the slice-walk stands in.
 
 ## Gate 2 — wave plan agreed
 Stop. In full gear (not live), open with the plan-critic's verdict and each plan reviewer's

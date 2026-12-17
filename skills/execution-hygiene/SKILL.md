@@ -16,7 +16,7 @@ running and waiting on tests and lint took over half. Test-first is cheap; bread
 verification is the cost. Scope every local check to the change — the full suites are
 CI's, on every push.
 
-- **Run only the tests you added or changed, by name or pattern** (the exact flag is in
+- **Run only the tests that cover the change, by name or pattern** (the exact flag is in
   the language profile). At slice close, one run of the touched package is fine; never
   `./...`, several whole packages, or the full suite as a local gate. The guard hook
   denies those; prefix `DOCTRINE_WIDE_TESTS=1` only when a wide run is truly needed.
