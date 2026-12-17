@@ -3,6 +3,12 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.10.1
+
+- `doctrine-wait-pr` no longer reports a cancelled run as CHECK_FAILED when the commit is green or
+  another run of the same check finished or is still going (runs cancelled by workflow
+  concurrency), and reports each failed check once.
+
 ## 0.10.0
 
 - Critic: when spec compliance fails, stages 2 and 3 still run on the whole diff. Its Java
