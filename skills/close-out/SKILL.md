@@ -2,8 +2,9 @@
 name: close-out
 description: Use when the user says a full-gear feature is live. Consolidates the slice
   files into plan.md, design.md and deferred.md (only what those docs lack), deletes the
-  slice files, fact-checks, deduplicates and tightens the three docs, updates the context
-  file of each bounded context touched, and keeps all of them within size. One docs PR.
+  slice files, fact-checks, deduplicates and tightens the three docs, fixes docs elsewhere
+  that still describe the old behavior, updates the context file of each bounded context
+  touched, and keeps all of them within size. One docs PR.
 ---
 
 # Close-out
@@ -37,29 +38,40 @@ user says the feature is live; never run it unprompted.
    packages): `rm -r` the path that `build-scratch <spec-folder>` prints, then
    `git worktree prune`.
 4. **Fact-check, deduplicate, tighten.** Check every claim in the three docs against the
-   merged code and the PRs, and correct it to what was built. Say each fact once, in the doc
+   merged code and the PRs, and the Status line against the release state; correct each to
+   what is true. Say each fact once, in the doc
    it belongs to; replace repeats with a pointer or delete them. Cut anything that no longer
    helps a reader of the live system. `grep -nE '\bS[0-9]+\b|#[0-9]+|planned'` on the
    three docs finds history left behind.
-5. **Update the context files.** For each bounded context the feature touched, update its
+5. **The rest of the repository.** List each behavior the build changed, by the names a doc
+   would use, old and new: events, endpoints, tables, columns, flags, config keys, states,
+   commands. `git grep -n <name> -- . ':!<spec folder>'` each one: other specs, READMEs,
+   runbooks, context files. Fix each line that is no longer true, in this PR; change only
+   those lines. An ADR records a decision as it was: leave it, and add a line pointing to
+   what replaced it (a newer ADR or this spec's design.md). A line you cannot settle goes to
+   the user.
+6. **Update the context files.** For each bounded context the feature touched, update its
    context file (shape and file choice: grill-brownfield's CONTEXT-FILE.md; create it if
    missing): the feature's line under Features (live, spec path in backticks), the domain
    terms design.md recorded during the grill, and any invariant or boundary the feature
    added; remove those terms from design.md once they are there. Only what an agent
-   changing that package must not miss; depth stays in the spec docs. Change nothing else
-   in the file without the user's yes.
-6. **Size.** Instruction files lose adherence past about 200 lines (Claude Code's own
+   changing that package must not miss; depth stays in the spec docs. Beyond this and step
+   5's fixes, change nothing in the file without the user's yes.
+7. **Size.** Instruction files lose adherence past about 200 lines (Claude Code's own
    guidance), so a feature adds at most three lines plus its new terms and invariants. The
    spec docs are read on demand: plan.md under about 150 lines, design.md under 300,
    deferred.md under 100. Over budget, cut, and move depth down (context file →
    design.md), never up. If the context file as a whole is past 200 lines, propose a trim
    in the PR and apply it only on the user's yes. Budgets in the repository profile win.
-7. **Verify.** A fresh reviewer, given the test above, checks the three docs against the code
+8. **Verify.** A fresh reviewer, given the test above, checks the three docs against the code
    and the deleted slice files (from git history): no fact of the live system lost, no history
-   kept, nothing stale, nothing said twice; the context files true and within budget. Fix its
+   kept, nothing stale, nothing said twice; the context files true and within budget; and,
+   with the behavior list from step 5, no doc elsewhere still describes the old behavior. Fix its
    findings; at most two review rounds.
-8. **Ship.** One docs PR, merged on the same rule as a wave: the user's go-ahead,
-   mergeable under the house rules, every review thread resolved.
+9. **Ship.** One docs PR, merged on the same rule as a wave: the user's go-ahead,
+   mergeable under the house rules, every review thread resolved. When the PR opens, check
+   plan.md's Status line against the release state again: a flag flip or deploy while
+   the PR was written makes it stale.
 
 ## Models
 Consolidate and fact-check are analysis → standard tier. The verify review → deep tier.

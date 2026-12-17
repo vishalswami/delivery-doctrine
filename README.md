@@ -24,8 +24,9 @@ the slices that carry real design weight. If your profile names one, a non-Claud
 Codex, OpenRouter or OpenAI) reviews beside the critic and the plan-critic, as a second opinion. When a wave's PRs are all open, you see them
 together; on your go-ahead they merge, and the next wave starts. When the feature is live,
 **close-out** folds the per-slice build notes into three lasting docs (plan, design, deferred
-work), deletes the slice files, fact-checks the three, and updates the context file
-(CLAUDE.md or AGENTS.md) of each part of the codebase the feature touched.
+work), deletes the slice files, fact-checks the three, fixes docs elsewhere that still describe
+the old behavior, and updates the context file (CLAUDE.md or AGENTS.md) of each part of the
+codebase the feature touched.
 
 ```mermaid
 flowchart TD
