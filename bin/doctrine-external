@@ -344,7 +344,8 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
         last = os.path.join(tmp, "last.md")
         cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec"] + gateway + ["-m", model, "-c", f'model_reasoning_effort="{effort}"', "-s", "read-only",
                "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
-               "-c", 'shell_environment_policy.inherit="core"', "--json", "-o", last] + mcp + ["-"]
+               "-c", 'shell_environment_policy.inherit="core"', "-c", 'approval_policy="never"',
+               "--json", "-o", last] + mcp + ["-"]
         allow = ENV_ALLOW | keep | {n.strip() for n in os.environ.get("DOCTRINE_CODEX_ENV", "").split(",") if n.strip()}
         env = {k: v for k, v in os.environ.items() if k in allow or k.startswith("LC_")}
         env.update(extra)
@@ -364,7 +365,7 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
             fail(5, f"no answer within {timeout:g} s")
         if proc.returncode != 0:
             events = [l for l in (out or "").splitlines() if '"error"' in l or '"turn.failed"' in l]
-            fail(4, f"codex exited {proc.returncode} ({label}): {mask((err.strip() or chr(10).join(events) or out).strip())[-300:]}")
+            fail(4, f"codex exited {proc.returncode} ({label}): {mask((chr(10).join(events) or err.strip() or out).strip())[-300:]}")
         text = open(last, encoding="utf-8", errors="replace").read().strip() if os.path.exists(last) else ""
         text = mask(text)
     if not text:

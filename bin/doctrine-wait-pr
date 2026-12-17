@@ -13,7 +13,8 @@ session sleeps, and the exit wakes it. Events, one line each:
   #12 CONFLICT                      the PR conflicts with its base
   #12 DEQUEUED                      the PR left the merge queue without merging
   #12 AUTO_MERGE_OFF                auto-merge was turned off while the PR is open
-  #12 REVIEW <n> new                reviews or comments arrived, then --settle seconds of quiet
+  #12 REVIEW <n> new                reviews or comments arrived, then --settle seconds of quiet;
+                                    reported sooner beside any event that ends the wait
   #12 GREEN                         every check passed and nothing will merge it on its own
                                     (auto-merge waiting on a review counts as nothing)
   #12 NO_CHECKS                     no check appeared on the head commit within 10 minutes
@@ -172,15 +173,18 @@ class Watch:
         new = snap["activity"] - self.first["activity"]
         if new > self.last_new:
             self.last_new, self.review_at = new, now
-        if new > 0 and (found or now - self.review_at >= settle):
+        done = green(snap) and not self.skip_green
+        idle = not snap["checks"] and not snap["rollup"] and now - self.started >= no_checks_after
+        if new > 0 and (found or done or idle or now - self.review_at >= settle):
             found.append(f"{tag} REVIEW {new} new")
-        if found:
-            return found
-        if green(snap) and not self.skip_green:
-            return [f"{tag} GREEN" + (" (auto-merge waits on a review)" if snap["auto"] else "")]
-        if not snap["checks"] and not snap["rollup"] and now - self.started >= no_checks_after:
-            return [f"{tag} NO_CHECKS"]
-        return []
+        if done:
+            found.append(f"{tag} GREEN" + (" (auto-merge waits on a review)" if snap["auto"] else ""))
+        elif idle and all(line.split()[1] == "REVIEW" for line in found):
+            found.append(f"{tag} NO_CHECKS")
+        return found
+
+    def pending(self):
+        return f"#{self.number} REVIEW {self.last_new} new" if self.last_new > 0 else None
 
 
 def main():
@@ -227,10 +231,12 @@ def main():
             print("\n".join(found))
             for pr, snap in last.items():
                 if pr[3] not in reported:
-                    print(f"#{pr[3]} still waiting ({progress(snap)})")
+                    print(watches[pr].pending() or f"#{pr[3]} still waiting ({progress(snap)})")
             sys.exit(0)
         if now - start >= a.max * 60:
             waiting = ", ".join(f"#{pr[3]} ({progress(s)})" for pr, s in last.items())
+            for line in filter(None, (w.pending() for w in watches.values())):
+                print(line)
             print(f"TIMEOUT after {a.max:g} min; still waiting: {waiting or 'no answer from gh'}")
             sys.exit(3)
         low = any(s.get("rate_left") is not None and s["rate_left"] < LOW_QUOTA for s in last.values())

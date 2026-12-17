@@ -7,7 +7,8 @@ After pushing, the lead runs `doctrine-wait-pr` on every open PR of the wave, in
 background, and acts on each line it prints:
 - CHECK_FAILED: resume the slice's implementer with the failure.
 - CONFLICT: rebase (standard tier, the merge rules below).
-- REVIEW: `delivery-doctrine:review-feedback`; review bots count, so expect one after a push.
+- REVIEW: `delivery-doctrine:review-feedback`; review bots count, so expect one after a push. Beside
+  another event it may not have settled: expect more comments after the restart.
 - GREEN: nothing to do until the wave gate. NO_CHECKS: the repository has no CI for it;
   treat it as green.
 - DEQUEUED or AUTO_MERGE_OFF: read why on the PR before re-enabling anything.
