@@ -3,6 +3,13 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.9.5
+
+- Gate 2 opens with the plan-critic's verdict and each plan reviewer's line; a plan shown without
+  them is not Gate 2. grill-brownfield's Gate 1 now carries the plan-review line itself, so a
+  brownfield lead offers the skip without loading grill-fast.
+- The plugin, marketplace and README descriptions mention the optional non-Claude reviewers.
+
 ## 0.9.4
 
 - `codex/` runs report their tokens (in, cached, out) from Codex's event stream, and

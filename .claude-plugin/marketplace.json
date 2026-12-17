@@ -8,7 +8,7 @@
     {
       "name": "delivery-doctrine",
       "source": ".",
-      "description": "Gear-based agentic delivery method: grill, slice, implementer/critic loop, gates, language profiles (Java/Python/Go).",
+      "description": "Gear-based agentic delivery method: grill, slice, implementer/critic loop, gates, optional non-Claude reviewers, language profiles (Java/Python/Go).",
       "category": "workflow",
       "tags": [
         "tdd",
