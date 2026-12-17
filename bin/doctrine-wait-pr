@@ -9,7 +9,8 @@ usage: doctrine-wait-pr [--repo OWNER/NAME] [--interval SEC] [--max MIN] [--sett
 
 Run it in the background (run_in_background) from the main session: the shell polls, the
 session sleeps, and the exit wakes it. Events, one line each:
-  #12 CHECK_FAILED <check> <link>   a check on the head commit failed
+  #12 CHECK_FAILED <check> <link>   a check on the head commit failed; a cancelled run counts
+                                    only when no other run of it finished or is still going
   #12 CONFLICT                      the PR conflicts with its base
   #12 DEQUEUED                      the PR left the merge queue without merging
   #12 AUTO_MERGE_OFF                auto-merge was turned off while the PR is open
@@ -113,12 +114,30 @@ def fetch(host, owner, name, number):
     }
 
 
-def failures(checks):
+def superseded(check, checks, rollup):
+    if check["__typename"] != "CheckRun" or check.get("conclusion") != "CANCELLED":
+        return False
+    if rollup == "SUCCESS":
+        return True
+    return any(o is not check and o["__typename"] == "CheckRun" and o.get("name") == check["name"]
+               and (o.get("status") != "COMPLETED" or o.get("conclusion") not in ("CANCELLED", "SKIPPED"))
+               for o in checks)
+
+
+def failures(checks, rollup=None):
+    seen = set()
     for c in checks:
+        if superseded(c, checks, rollup):
+            continue
         if c["__typename"] == "CheckRun" and c.get("conclusion") in FAILED_RUN:
-            yield c["name"], c.get("detailsUrl") or ""
+            name, link = c["name"], c.get("detailsUrl") or ""
         elif c["__typename"] == "StatusContext" and c.get("state") in FAILED_STATUS:
-            yield c["context"], c.get("targetUrl") or ""
+            name, link = c["context"], c.get("targetUrl") or ""
+        else:
+            continue
+        if name not in seen:
+            seen.add(name)
+            yield name, link
 
 
 def finished(check):
@@ -160,7 +179,7 @@ class Watch:
             return [f"{tag} MERGED"]
         if snap["state"] == "CLOSED":
             return [f"{tag} CLOSED"]
-        found = [f"{tag} CHECK_FAILED {name} {link}".rstrip() for name, link in failures(snap["checks"])]
+        found = [f"{tag} CHECK_FAILED {name} {link}".rstrip() for name, link in failures(snap["checks"], snap["rollup"])]
         if not found and snap["rollup"] in ("FAILURE", "ERROR"):
             found.append(f"{tag} CHECK_FAILED (unnamed; see gh pr checks {self.number})")
         if snap["conflict"]:
