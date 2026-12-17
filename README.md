@@ -16,10 +16,12 @@ Next it plans the work as **thin vertical slices**: each one a small behaviour t
 end through every layer, the first being a walking skeleton: the thinnest path through every layer, wired and passing
 before any feature. Slices that don't depend on each
 other are grouped into **waves** that run in parallel, one implementer agent per slice, each in
-its own git worktree. You approve the plan before any code is written.
+its own git worktree. A plan-critic agent checks the plan against the problem first, and you
+approve it before any code is written.
 
 Each implementer writes a failing test, makes it pass and commits; the lead opens the PR. A critic agent reviews
-the slices that carry real design weight. When a wave's PRs are all open, you see them
+the slices that carry real design weight. If your profile names one, a non-Claude model (through
+Codex, OpenRouter or OpenAI) reviews beside the critic and the plan-critic, as a second opinion. When a wave's PRs are all open, you see them
 together; on your go-ahead they merge, and the next wave starts. When the feature is live,
 **close-out** folds the per-slice build notes into three lasting docs (plan, design, deferred
 work), deletes the slice files, fact-checks the three, and updates the context file
@@ -84,7 +86,7 @@ can (for example `/delivery-doctrine:grill-fast`) to jump straight to a step.
 | | `close-out` | After launch: consolidate, delete build notes, fact-check the docs |
 | **Review** | `ddd-hexagonal-reviewer` | Is the architecture right-sized, and does it fit the codebase's existing conventions? |
 | | `review-feedback` | Acting on critic, reviewer and bot comments; replying and resolving threads |
-| | `external-models` | A non-Claude second reviewer beside the critic, and research analysed by a non-Claude model from facts Claude gathered (OpenRouter, OpenAI or Codex) |
+| | `external-models` | A non-Claude second reviewer beside the critic, a plan reviewer beside the plan-critic, and research analysed by a non-Claude model from facts Claude gathered (OpenRouter, OpenAI or Codex) |
 | **Present** | `narration-cue-map` | Keeps a live demo free of dead air while agents run |
 | **Support** | `diagnose` | Why a session skipped a step: reads the `doctrine-diagnose` report against the doctrine, explains the likely cause, offers a scrubbed bundle for a bug report |
 

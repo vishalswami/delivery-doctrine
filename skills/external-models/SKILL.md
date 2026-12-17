@@ -78,7 +78,7 @@ Keychain (service `delivery-doctrine`, account the variable's name) or the owner
   is answered by the plan-critic's read on brownfield and dropped on greenfield. It runs once
   and never re-reviews.
 - Gate 2 shows each model's ledger line.
-- Gate 1 offers to skip it (`delivery-doctrine:grill-fast`). On "plan-critic only", or any
+- Gate 1 offers to skip it (grill-fast, grill-brownfield). On "plan-critic only", or any
   instruction like it, the planner does not run it for this feature and writes
   `plan review: <id> skipped by the user` as that model's ledger line.
 

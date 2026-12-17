@@ -110,9 +110,9 @@ mandated defects; a profile's `plan-reviewer` runs beside it (`delivery-doctrine
 Fold the findings in before Gate 2. Low gear and live sessions skip it: the slice-walk stands in.
 
 ## Gate 2 — wave plan agreed
-Stop. Present the wave table, each slice, the MVP vertical, and the deferrals. Wait for
-explicit approval before any code. Walk each slice aloud by its Cue, its acceptance
-test, its dependencies, and its Risk; never skim — a skipped slice is how gaps hide.
+Stop. In full gear (not live), open with the plan-critic's verdict and each plan reviewer's
+line: without them it is not Gate 2. Present the wave table, slices, MVP vertical and deferrals;
+wait for explicit approval. Walk each slice aloud (Cue, acceptance test, dependencies, Risk).
 
 ## Handoff
 After approval, the per-wave loop runs: all slices of a wave start together, each

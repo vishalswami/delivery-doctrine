@@ -110,7 +110,9 @@ If any of the three is missing, skip the ADR. Use the format in [ADR-FORMAT.md](
 When the grill reaches shared understanding and the goal is to build (not just
 comprehend), produce the same handoff `delivery-doctrine:grill-fast` does: lock the requirements and the
 acceptance behaviors (the plan of what must be tested), present them as Gate 1, and on
-approval invoke `delivery-doctrine:thin-slice-planner` for the wave plan (Gate 2). Honor the
+approval invoke `delivery-doctrine:thin-slice-planner` for the wave plan (Gate 2). When a profile
+names a `plan-reviewer` and the plan-critic will run (full gear, not live), Gate 1 ends with:
+`Plan review: plan-critic + <id>[, <id>]. Say "plan-critic only" to skip <id>.` Honor the
 existing architecture — slices conform to the house style, they don't impose a new one.
 For comprehension-only sessions, stop at shared understanding; no slices needed.
 
