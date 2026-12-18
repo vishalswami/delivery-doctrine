@@ -3,6 +3,10 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.10.5
+
+- Close-out no longer says who reviews the docs PR; the house rules decide.
+
 ## 0.10.4
 
 - Close-out and the context-file format no longer set fixed line counts. They keep the spec
