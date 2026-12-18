@@ -55,10 +55,10 @@ everywhere the repository states it.
    `git grep -n <name> -- . ':!<spec folder>'`: that reaches other specs, READMEs, runbooks
    and every context file, not only those of the contexts the feature touched. Fix each line
    that is no longer true, in this PR, so every doc states the same fact; change only those
-   lines. An ADR records a decision as it was: leave it, and add a line pointing to what
-   replaced it (a newer ADR or this spec's design.md). A line you cannot settle goes to the
-   user. The PR description carries the list: each concept, what changed,
-   the files fixed.
+   lines. A file another team owns is fixed the same way; its owners review the PR. An ADR
+   records a decision as it was: leave it, and add a line pointing to what replaced it (a
+   newer ADR or this spec's design.md). A line you cannot settle goes to the user. The PR
+   description carries the list: each concept, what changed, the files fixed.
 6. **Update the context files.** For each bounded context the feature touched, update its
    context file (shape and file choice: grill-brownfield's CONTEXT-FILE.md; create it if
    missing): the feature's line under Features (live, spec path in backticks), the domain

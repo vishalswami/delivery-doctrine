@@ -3,6 +3,11 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.10.3
+
+- Close-out fixes a stale line in a file another team owns the same way; its owners review
+  the PR.
+
 ## 0.10.2
 
 - Close-out corrects every concept whose facts the build changed, or showed a doc states
