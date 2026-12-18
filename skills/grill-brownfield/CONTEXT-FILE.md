@@ -35,15 +35,18 @@ The repository profile can name another convention.
 ```
 
 ## Rules
-- Under 200 lines; past that, agents follow it less reliably.
+- Short: agents follow a long file less reliably. Keep it under the limit the house rules,
+  the repository profile or a lint config set; without one, current best practice (Claude
+  Code's guidance puts instruction files under about 200 lines).
 - Domain terms follow [CONTEXT-FORMAT.md](./CONTEXT-FORMAT.md): terms only, no
   implementation detail, no example dialogue. This section is the context's glossary; no
   CONTEXT.md beside it.
 - Feature lines: the grill adds one (in delivery) when it creates or corrects the file;
-  close-out sets it live. At most three lines per feature. Spec paths in backticks, never with a leading `@`: an
-  `@path` is imported whole into every session that loads the file.
+  close-out sets it live. One line per feature here; its terms and invariants go in their
+  sections. Spec paths in backticks, never with a leading `@`: an `@path` is imported whole
+  into every session that loads the file.
 - Facts, not prose. Leave out a section the context has nothing for.
 - One context file per bounded context. A nested instruction file inside the context
   holds only mechanics local to its folder; terms, invariants and boundaries live here.
 - In shape means: the purpose lines, the sections above that apply, terms and invariants
-  as lists rather than buried in prose, and under 200 lines.
+  as lists rather than buried in prose, and short (above).

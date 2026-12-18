@@ -4,8 +4,8 @@ description: Use when the user says a full-gear feature is live. Folds the slice
   into plan.md, design.md and deferred.md, deletes the slice files, fact-checks the three,
   corrects every concept whose facts the build changed wherever the repository states it
   (other specs, READMEs, runbooks, every context file, not only the touched contexts'),
-  lists the feature in the touched contexts' context files, and keeps all of them within
-  size. One docs PR.
+  lists the feature in the touched contexts' context files, and keeps every file it changes
+  short. One docs PR.
 ---
 
 # Close-out
@@ -66,15 +66,16 @@ everywhere the repository states it.
    added; remove those terms from design.md once they are there. Only what an agent
    changing that package must not miss; depth stays in the spec docs. Beyond this and step
    5's fixes, change nothing in the file without the user's yes.
-7. **Size.** Instruction files lose adherence past about 200 lines (Claude Code's own
-   guidance), so a feature adds at most three lines plus its new terms and invariants. The
-   spec docs are read on demand: plan.md under about 150 lines, design.md under 300,
-   deferred.md under 100. Over budget, cut, and move depth down (context file →
-   design.md), never up. If the context file as a whole is past 200 lines, propose a trim
-   in the PR and apply it only on the user's yes. Budgets in the repository profile win.
+7. **Size.** Keep the three docs and the context files you changed as short as their
+   content allows: every line is read on each load, and a context file is followed less
+   reliably as it grows. Apply the limits the house rules, the repository profile or a
+   lint config set; without them, current best practice (Claude Code's guidance puts
+   instruction files under about 200 lines). Too long: cut, and move depth down (context
+   file → design.md), never up. A trim of text the feature did not add is proposed in the
+   PR and applied only on the user's yes.
 8. **Verify.** A fresh reviewer, given the test above, checks the three docs against the code
    and the deleted slice files (from git history): no fact of the live system lost, no history
-   kept, nothing stale, nothing said twice; the context files true and within budget; and,
+   kept, nothing stale, nothing said twice; the context files true and within size; and,
    with the concept list from step 5, no doc elsewhere still states an old fact. Fix its
    findings; at most two review rounds.
 9. **Ship.** One docs PR, merged on the same rule as a wave: the user's go-ahead,
