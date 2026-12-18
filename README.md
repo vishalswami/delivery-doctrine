@@ -24,9 +24,10 @@ every slice but a trivial one. If your profile names one, a non-Claude model (th
 Codex, OpenRouter or OpenAI) reviews beside the critic and the plan-critic, as a second opinion. When a wave's PRs are all open, you see them
 together; on your go-ahead they merge, and the next wave starts. When the feature is live,
 **close-out** folds the per-slice build notes into three lasting docs (plan, design, deferred
-work), deletes the slice files, fact-checks the three, fixes docs elsewhere that still describe
-the old behavior, and updates the context file (CLAUDE.md or AGENTS.md) of each part of the
-codebase the feature touched.
+work), deletes the slice files, fact-checks the three, corrects every concept whose facts the
+build changed wherever the repository states it (other specs, READMEs, runbooks, every context
+file), and lists the feature in the context file (CLAUDE.md or AGENTS.md) of each part of the
+codebase it touched.
 
 ```mermaid
 flowchart TD
@@ -84,7 +85,7 @@ can (for example `/delivery-doctrine:grill-fast`) to jump straight to a step.
 | | `acceptance-testing` | End-to-end tests through the real entry point, external systems stubbed |
 | | `execution-hygiene` | Scoped local checks, evidence before claiming done |
 | | `systematic-debugging` | Root cause before any fix; a reproduction test first |
-| | `close-out` | After launch: consolidate, delete build notes, fact-check the docs |
+| | `close-out` | After launch: consolidate, delete build notes, correct every doc the change made stale |
 | **Review** | `ddd-hexagonal-reviewer` | Is the architecture right-sized, and does it fit the codebase's existing conventions? |
 | | `review-feedback` | Acting on critic, reviewer and bot comments; replying and resolving threads |
 | | `external-models` | A non-Claude second reviewer beside the critic, a plan reviewer beside the plan-critic, and research analysed by a non-Claude model from facts Claude gathered (OpenRouter, OpenAI or Codex) |

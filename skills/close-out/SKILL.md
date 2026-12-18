@@ -1,10 +1,11 @@
 ---
 name: close-out
-description: Use when the user says a full-gear feature is live. Consolidates the slice
-  files into plan.md, design.md and deferred.md (only what those docs lack), deletes the
-  slice files, fact-checks, deduplicates and tightens the three docs, fixes docs elsewhere
-  that still describe the old behavior, updates the context file of each bounded context
-  touched, and keeps all of them within size. One docs PR.
+description: Use when the user says a full-gear feature is live. Folds the slice files
+  into plan.md, design.md and deferred.md, deletes the slice files, fact-checks the three,
+  corrects every concept whose facts the build changed wherever the repository states it
+  (other specs, READMEs, runbooks, every context file, not only the touched contexts'),
+  lists the feature in the touched contexts' context files, and keeps all of them within
+  size. One docs PR.
 ---
 
 # Close-out
@@ -13,7 +14,9 @@ Slice files are build notes. Once the feature is live they are deleted, and the 
 lasting docs are left accurate, without repetition, and short. Every line in them passes one
 test: it is true now and helps a reader of the live system. How the build went (what was
 planned, what ran once, which PR did what) is history; git and the PRs keep it. Trigger: the
-user says the feature is live; never run it unprompted.
+user says the feature is live; never run it unprompted. The three docs are not the whole job:
+the build also changed facts that other docs state, and close-out corrects each such concept
+everywhere the repository states it.
 
 ## The three docs
 - **plan.md**: a Status line (what is live, what is not) and the requirements, stated as
@@ -43,13 +46,19 @@ user says the feature is live; never run it unprompted.
    it belongs to; replace repeats with a pointer or delete them. Cut anything that no longer
    helps a reader of the live system. `grep -nE '\bS[0-9]+\b|#[0-9]+|planned'` on the
    three docs finds history left behind.
-5. **The rest of the repository.** List each behavior the build changed, by the names a doc
-   would use, old and new: events, endpoints, tables, columns, flags, config keys, states,
-   commands. `git grep -n <name> -- . ':!<spec folder>'` each one: other specs, READMEs,
-   runbooks, context files. Fix each line that is no longer true, in this PR; change only
-   those lines. An ADR records a decision as it was: leave it, and add a line pointing to
-   what replaced it (a newer ADR or this spec's design.md). A line you cannot settle goes to
-   the user.
+5. **Every concept whose facts changed.** From the feature's merged PRs and design.md's
+   decisions, verified facts and departures, list each concept the build changed or showed a
+   doc states wrongly: events, endpoints, tables, columns, flags, config keys, states, commands,
+   domain terms, owners, flows, limits. For each: the fact before and after, and every name it
+   goes by in code and in prose, old and new. For each name, and for the old fact's
+   distinctive value (a number, a service or queue name), run
+   `git grep -n <name> -- . ':!<spec folder>'`: that reaches other specs, READMEs, runbooks
+   and every context file, not only those of the contexts the feature touched. Fix each line
+   that is no longer true, in this PR, so every doc states the same fact; change only those
+   lines. An ADR records a decision as it was: leave it, and add a line pointing to what
+   replaced it (a newer ADR or this spec's design.md). A line you cannot settle goes to the
+   user. The PR description carries the list: each concept, what changed,
+   the files fixed.
 6. **Update the context files.** For each bounded context the feature touched, update its
    context file (shape and file choice: grill-brownfield's CONTEXT-FILE.md; create it if
    missing): the feature's line under Features (live, spec path in backticks), the domain
@@ -66,7 +75,7 @@ user says the feature is live; never run it unprompted.
 8. **Verify.** A fresh reviewer, given the test above, checks the three docs against the code
    and the deleted slice files (from git history): no fact of the live system lost, no history
    kept, nothing stale, nothing said twice; the context files true and within budget; and,
-   with the behavior list from step 5, no doc elsewhere still describes the old behavior. Fix its
+   with the concept list from step 5, no doc elsewhere still states an old fact. Fix its
    findings; at most two review rounds.
 9. **Ship.** One docs PR, merged on the same rule as a wave: the user's go-ahead,
    mergeable under the house rules, every review thread resolved. When the PR opens, check

@@ -60,10 +60,10 @@ horizontal layers.
 Red test, implementer to green, manual review, critic pass on every slice but a trivial
 one (own eyes there), app starts if wiring changed, integration test green, PR open.
 A slice is not done until its PR merges on the user's go-ahead at the wave gate.
-- Once the user says the feature is live, close out: what the slice files hold that plan.md,
-  design.md and deferred.md lack moves there, the slice files go, the three docs keep only
-  what is true now (history stays in git), and each touched bounded context's context file
-  (AGENTS.md or CLAUDE.md) is updated. Depth: `delivery-doctrine:close-out`.
+- Once the user says the feature is live, close out: the slice files fold into plan.md,
+  design.md and deferred.md and go, and every concept whose facts changed is corrected
+  wherever the repository states it: other specs, READMEs, runbooks and every context
+  file (the touched ones also list the feature). Depth: `delivery-doctrine:close-out`.
 - Critic loop is iteration-based, convergence-gated, tiered by slice weight (hard cap 3
   passes, 3 lenses). The lead keeps a ledger in the build scratch dir; after compaction it and
   `git log` are the truth, not memory. Mechanics: `critic.md`, `delivery-doctrine:delivery-loop`.

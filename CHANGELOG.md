@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.10.2
+
+- Close-out corrects every concept whose facts the build changed, or showed a doc states
+  wrongly, wherever the repository states it: other specs, READMEs, runbooks and every context
+  file, not only those of the contexts the feature touched. Concepts include domain terms,
+  owners, flows and limits, each searched by its code and prose names, old and new, and by the
+  old fact's value. The PR description lists each concept, what changed and the files fixed.
+  The injected doctrine says the same.
+
 ## 0.10.1
 
 - `doctrine-wait-pr` no longer reports a cancelled run as CHECK_FAILED when the commit is green or
