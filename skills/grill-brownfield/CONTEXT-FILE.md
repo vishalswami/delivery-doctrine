@@ -5,11 +5,15 @@ Code loads it when an agent opens a file in that package with the Read tool (pac
 under the session's working directory; AGENTS.md needs Claude Code v2.1.277 or later), so
 it holds what an agent changing the context must not miss; depth stays in the spec docs.
 
-Which file: `CLAUDE.md` if the repository commits any CLAUDE.md from the root down to the
-package; `AGENTS.md` only when it commits none (Claude Code ignores AGENTS.md when a
-CLAUDE.md is on the path). A personal, gitignored CLAUDE.local.md does not change the
-choice; its owner sets Project instructions to `claude-md-and-agents-md` in `/config`.
-The repository profile can name another convention.
+Which file: `AGENTS.md`, the file every agent tool reads. Claude Code skips it when a CLAUDE.md is on
+the path from the root down to the package; then a `CLAUDE.md` beside it holds only
+`@AGENTS.md`. A CLAUDE.md with only that line is a shim: write to AGENTS.md. A CLAUDE.md
+with content of its own is the context file until the user agrees to move its content
+into AGENTS.md, leaving the shim; updates go into it meanwhile. A package with content in
+both goes to the user. Either move happens only on the user's yes. A
+personal, gitignored CLAUDE.local.md does not change the choice; its owner sets Project
+instructions to `claude-md-and-agents-md` in `/config`. House rules or the repository
+profile can name another convention.
 
 ```md
 # <Context name>
@@ -48,5 +52,9 @@ The repository profile can name another convention.
 - Facts, not prose. Leave out a section the context has nothing for.
 - One context file per bounded context. A nested instruction file inside the context
   holds only mechanics local to its folder; terms, invariants and boundaries live here.
+- One concept, one source. When a concept's current design still spans specs, the
+  Features line of each spec involved names the part that spec owns, e.g. `docs/specs/<a>/`
+  (the table) and `docs/specs/<b>/` (the holds), until a design task gives it one home;
+  the lines then point there.
 - In shape means: the purpose lines, the sections above that apply, terms and invariants
   as lists rather than buried in prose, and short (above).

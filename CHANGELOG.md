@@ -3,6 +3,22 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.0
+
+- Context files: AGENTS.md is the default. A CLAUDE.md holding only `@AGENTS.md` is a shim and
+  the content goes into AGENTS.md; a CLAUDE.md with content of its own stays the context file
+  until the user agrees to move it into AGENTS.md; a package with content in both goes to the
+  user. House rules or the repository profile can name another convention.
+- Close-out gives each concept one source. A line elsewhere states the new fact in a clause
+  and points to the doc that owns the concept, or to this spec's design.md. A design this build
+  replaced keeps its text in the older spec or ADR under `Superseded by <path>`, and the older
+  spec's Status line says so; a spec still in delivery is marked only on the user's yes.
+- Close-out records a concept whose current design spans several live specs in the
+  deferred.md of every spec involved, as its own grill and design task; the close-out PR does
+  not merge specs.
+- The close-out PR description opens with what needs the user, each item with a
+  recommendation.
+
 ## 0.10.5
 
 - Close-out no longer says who reviews the docs PR; the house rules decide.

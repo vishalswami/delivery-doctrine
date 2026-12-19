@@ -23,7 +23,7 @@ An agent entry covers every dispatch of that agent; otherwise task kind, then ti
 
 ## Specs
 - Folder: <e.g. docs/specs/<date>-<feature>/ with plan.md, design.md, deferred.md, slices.md, slices/>
-- Context files: <only if not the default: one CLAUDE.md, or AGENTS.md in a repo without CLAUDE.md, at each bounded context's package root>
+- Context files: <only if not the default: AGENTS.md at each bounded context's package root, with a `@AGENTS.md` CLAUDE.md shim where a CLAUDE.md is on the path>
 - Size limits: <only if you set them, per file: e.g. context file ≤ N lines, plan.md ≤ N lines>
 
 ## Hot files (wave-mates must not both edit)

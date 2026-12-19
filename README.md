@@ -26,8 +26,8 @@ together; on your go-ahead they merge, and the next wave starts. When the featur
 **close-out** folds the per-slice build notes into three lasting docs (plan, design, deferred
 work), deletes the slice files, fact-checks the three, corrects every concept whose facts the
 build changed wherever the repository states it (other specs, READMEs, runbooks, every context
-file), and lists the feature in the context file (CLAUDE.md or AGENTS.md) of each part of the
-codebase it touched.
+file), records a concept whose design still spans specs as deferred work, and lists the
+feature in the context file (AGENTS.md) of each part of the codebase it touched.
 
 ```mermaid
 flowchart TD
