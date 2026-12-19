@@ -3,6 +3,11 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.1
+
+- Close-out rewrites the grill's acceptance behaviors in plan.md as rules of the live system,
+  grouped by concept and unnumbered, and moves any decisions in plan.md to design.md.
+
 ## 0.11.0
 
 - Context files: AGENTS.md is the default. A CLAUDE.md holding only `@AGENTS.md` is a shim and

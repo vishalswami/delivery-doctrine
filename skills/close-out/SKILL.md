@@ -21,7 +21,9 @@ everywhere the repository states it.
 
 ## The three docs
 - **plan.md**: a Status line (what is live, what is not) and the requirements, stated as
-  current behavior. No slice numbers, PR links, departures, run logs or check lists.
+  current behavior. The grill's acceptance behaviors become rules of the live system,
+  grouped by concept and unnumbered; the acceptance tests hold the scenarios. Any decisions
+  move to design.md. No slice numbers, PR links, departures, run logs or check lists.
 - **design.md**: how it works now: decisions, constraints, verified facts, how to run
   and operate it. A departure from the plan becomes the current fact here, or nothing.
 - **deferred.md**: what was not built, each with where it would slot in and any open
