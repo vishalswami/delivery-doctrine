@@ -3,6 +3,17 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.2
+
+- `doctrine-wait-pr`: GREEN names the review decision (approved, review required, changes
+  requested, or no required review) and the count of unresolved threads, e.g.
+  `#12 GREEN (approved; 2 unresolved threads)`.
+- `doctrine-wait-pr` no longer reports an unnamed CHECK_FAILED when GitHub's overall check state
+  is FAILURE only because of a cancelled run beside another run of the same check; the PR is
+  green once the rest pass.
+- The PR lifecycle: the lead reports GREEN's review state as given and never guesses approval;
+  the waiter merges nothing.
+
 ## 0.11.1
 
 - Close-out rewrites the grill's acceptance behaviors in plan.md as rules of the live system,

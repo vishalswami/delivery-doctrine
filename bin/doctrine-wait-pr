@@ -10,14 +10,18 @@ usage: doctrine-wait-pr [--repo OWNER/NAME] [--interval SEC] [--max MIN] [--sett
 Run it in the background (run_in_background) from the main session: the shell polls, the
 session sleeps, and the exit wakes it. Events, one line each:
   #12 CHECK_FAILED <check> <link>   a check on the head commit failed; a cancelled run counts
-                                    only when no other run of it finished or is still going
+                                    only when no other run of it finished or is still going,
+                                    and GitHub's overall FAILURE from such a run alone is not one
   #12 CONFLICT                      the PR conflicts with its base
   #12 DEQUEUED                      the PR left the merge queue without merging
   #12 AUTO_MERGE_OFF                auto-merge was turned off while the PR is open
   #12 REVIEW <n> new                reviews or comments arrived, then --settle seconds of quiet;
                                     reported sooner beside any event that ends the wait
-  #12 GREEN                         every check passed and nothing will merge it on its own
-                                    (auto-merge waiting on a review counts as nothing)
+  #12 GREEN (<review>[; <n> unresolved threads][; auto-merge waits on a review])
+                                    every check passed and nothing will merge it on its own
+                                    (auto-merge waiting on a review counts as nothing); <review>
+                                    is GitHub's review decision: approved, review required,
+                                    changes requested, or no required review
   #12 NO_CHECKS                     no check appeared on the head commit within 10 minutes
   #12 MERGED / CLOSED
 --skip-green leaves out a PR that is already green when the waiter starts, so a restart
@@ -43,7 +47,7 @@ query($owner: String!, $name: String!, $number: Int!) {
       autoMergeRequest { enabledAt }
       reviews { totalCount }
       comments { totalCount }
-      reviewThreads(first: 100) { nodes { comments { totalCount } } }
+      reviewThreads(first: 100) { nodes { isResolved comments { totalCount } } }
       commits(last: 1) { nodes { commit { oid statusCheckRollup { state
         contexts(first: 100) { nodes {
           __typename
@@ -58,6 +62,8 @@ FAILED_RUN = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_F
 FAILED_STATUS = {"FAILURE", "ERROR"}
 LOW_QUOTA = 500
 WAITING_ON_REVIEW = {"REVIEW_REQUIRED", "CHANGES_REQUESTED"}
+DECISION = {"APPROVED": "approved", "REVIEW_REQUIRED": "review required",
+            "CHANGES_REQUESTED": "changes requested", None: "no required review"}
 PR_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/pull/(\d+)")
 
 
@@ -100,6 +106,7 @@ def fetch(host, owner, name, number):
     threads = sum(t["comments"]["totalCount"] for t in pr["reviewThreads"]["nodes"])
     commit = (pr["commits"]["nodes"] or [{"commit": {}}])[0]["commit"]
     rollup = commit.get("statusCheckRollup")
+    checks = (rollup or {}).get("contexts", {}).get("nodes", [])
     return {
         "state": pr["state"],
         "head": commit.get("oid"),
@@ -107,11 +114,21 @@ def fetch(host, owner, name, number):
         "queued": bool(pr["isInMergeQueue"]),
         "auto": pr["autoMergeRequest"] is not None,
         "review_wait": pr.get("reviewDecision") in WAITING_ON_REVIEW,
+        "decision": DECISION.get(pr.get("reviewDecision"), str(pr.get("reviewDecision")).lower()),
+        "unresolved": sum(not t.get("isResolved", True) for t in pr["reviewThreads"]["nodes"]),
         "activity": pr["reviews"]["totalCount"] + pr["comments"]["totalCount"] + threads,
-        "rollup": (rollup or {}).get("state"),
-        "checks": (rollup or {}).get("contexts", {}).get("nodes", []),
+        "rollup": effective(checks, (rollup or {}).get("state")),
+        "checks": checks,
         "rate_left": (data.get("rateLimit") or {}).get("remaining"),
     }
+
+
+def effective(checks, rollup):
+    if rollup not in ("FAILURE", "ERROR") or not checks or next(failures(checks, rollup), None):
+        return rollup
+    if not any(superseded(c, checks, rollup) for c in checks):
+        return rollup
+    return "SUCCESS" if all(map(finished, checks)) else "PENDING"
 
 
 def superseded(check, checks, rollup):
@@ -157,6 +174,15 @@ def green(snap):
     return snap["rollup"] == "SUCCESS" and not snap["queued"] and (not snap["auto"] or snap["review_wait"])
 
 
+def green_note(snap):
+    parts = [snap["decision"]]
+    if snap["unresolved"]:
+        parts.append(f"{snap['unresolved']} unresolved thread" + ("s" if snap["unresolved"] > 1 else ""))
+    if snap["auto"]:
+        parts.append("auto-merge waits on a review")
+    return "; ".join(parts)
+
+
 class Watch:
     def __init__(self, number, skip_green):
         self.number = number
@@ -197,7 +223,7 @@ class Watch:
         if new > 0 and (found or done or idle or now - self.review_at >= settle):
             found.append(f"{tag} REVIEW {new} new")
         if done:
-            found.append(f"{tag} GREEN" + (" (auto-merge waits on a review)" if snap["auto"] else ""))
+            found.append(f"{tag} GREEN ({green_note(snap)})")
         elif idle and all(line.split()[1] == "REVIEW" for line in found):
             found.append(f"{tag} NO_CHECKS")
         return found

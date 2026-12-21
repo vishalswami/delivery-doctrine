@@ -9,8 +9,9 @@ background, and acts on each line it prints:
 - CONFLICT: rebase (standard tier, the merge rules below).
 - REVIEW: `delivery-doctrine:review-feedback`; review bots count, so expect one after a push. Beside
   another event it may not have settled: expect more comments after the restart.
-- GREEN: nothing to do until the wave gate. NO_CHECKS: the repository has no CI for it;
-  treat it as green.
+- GREEN: nothing to do until the wave gate. Its note gives the review decision and the
+  unresolved threads; report those as they are, never guess approval. The waiter merges
+  nothing. NO_CHECKS: the repository has no CI for it; treat it as green.
 - DEQUEUED or AUTO_MERGE_OFF: read why on the PR before re-enabling anything.
 - MERGED: cleanup (below). CLOSED: ask the user.
 - TIMEOUT (exit 3): restart once, then ask. Exit 4: check `gh auth status` and the PR.
