@@ -3,6 +3,11 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.3
+
+- Delivery loop: the wave gate summary goes out when the last slice reaches its PR, never
+  waiting on CI, GREEN or review bots.
+
 ## 0.11.2
 
 - `doctrine-wait-pr`: GREEN names the review decision (approved, review required, changes

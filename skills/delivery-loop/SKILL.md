@@ -104,8 +104,8 @@ line and its commits is never redone. Close-out deletes the dir.
    question, show one summary: the PRs; **Observations** (what the critics and runs showed
    that the user should know); **Decisions needed** (every held question, and every ruling
    made inside the wave with its why and cost if wrong, to confirm or overturn), each readable
-   alone. It goes out as soon as the last slice reaches its PR, while CI and review bots still
-   run: the user reviews in parallel. A fix that changes behavior, or a bot finding the lead
+   alone. It goes out as soon as the last slice reaches its PR, never waiting on CI, GREEN or
+   review bots: the user reviews in parallel. A fix that changes behavior, or a bot finding the lead
    would not simply fix, waits for the user before its merge. The go-ahead covers the PRs
    shown; a parked slice, once resumed, shows its own PR for a go-ahead before it merges. Merge,
    then clean up the worktree and branch after each merge (`references/pr-lifecycle.md`).
