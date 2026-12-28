@@ -117,6 +117,7 @@ the main session.
 |---|---|
 | Doctrine | Injects the method at session start, plus your profiles (below) |
 | Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `doctrine-wait-run`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
+| Open questions | Questions asked while other work runs are kept in a file until you answer, one per session: a new session starts with none. While it holds any, each message and subagent report hands them back to the agent, so its reply ends with them in full instead of leaving them further up the screen |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
@@ -125,7 +126,7 @@ the main session.
 
 | Command | What it does |
 |---|---|
-| `build-scratch` | Prints the orchestrating session's git-ignored scratch folder |
+| `build-scratch` | Prints the orchestrating session's git-ignored scratch folder; with `--questions`, the file that holds the session's open questions to you |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
 | `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `plan` gives it the problem statement and a spec folder (spec docs, slices.md, slice files) with the plan-critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
 | `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check (a cancelled run counts only when the commit is not green and no other run of that check finished or is still going), conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
@@ -216,6 +217,7 @@ Set in the `env` block of `~/.claude/settings.json`.
 | `DOCTRINE_SKILL_CHECK=0` | on | Turn off the per-message skill check |
 | `DOCTRINE_CODEX_ENV=A,B` | none | Extra environment variables `doctrine-external` passes to `codex` (it passes an allowlist only) |
 | `DOCTRINE_METRICS_DIR=<dir>` | `~/.claude/doctrine-metrics` | Where `doctrine-external` appends one JSON line per run (`external.jsonl`: model, mode, exit, seconds, tokens, cost); `off` turns it off |
+| `DOCTRINE_QUESTIONS=0` | on | Turn off the open-questions reminder |
 | `DOCTRINE_ANCHOR=0` | on | Turn off the long-session anchor |
 | `DOCTRINE_ANCHOR_TOKENS` | `150000` | Context size at which the anchor starts |
 | `DOCTRINE_KEEP_AWAKE=0` | on | Turn off keep-awake (macOS) |
@@ -322,7 +324,8 @@ when a person has read and stands behind every line.
    `bin/doctrine-wait-run`, `python3 -I tests/wait_run.py`. They replay scripted states
    through a fake `gh`.
 7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
-   through a local fake of the chat APIs and a fake `codex`.
+   through a local fake of the chat APIs and a fake `codex`. If you touch
+   `hooks/open-questions.sh` or `bin/build-scratch`, run `python3 -I tests/questions.py`.
 8. If you touch `doctrine/DOCTRINE.md` or `hooks/inject-doctrine.sh`, run
    `python3 -I tests/inject.py`. Claude Code keeps a hook's output only up to about 10 KB and
    replaces a longer one with a 2 KB preview, so each injected part must stay under 9,000 bytes.

@@ -33,15 +33,15 @@ repository profile when one is injected; otherwise discover and honor them.
 Stop and confirm. Never race ahead.
 - The flow has stop-gates. At each one, STOP, show the result, wait for explicit
   approval. End the turn at the gate.
-- Never infer agreement from a partial, ambiguous, or silent answer. If unsure,
-  ask "approved to proceed?" and wait. Anything short of an explicit yes is
-  not-yet-approved.
+- Never infer agreement from a partial, ambiguous, or silent answer: anything short of an
+  explicit yes is not approval. If unsure, ask "approved to proceed?" and wait.
 - The gates: (1) requirements agreed after the grill, (2) the wave plan agreed before
   any code, (3) per wave: every PR of the wave open and critic-clean, shown to the user
   together; on their go-ahead, each merges once mergeable under the house rules with every
   review thread resolved. The next wave starts only when the whole wave is merged.
-- Questions batch only at the requirements grill and when held inside a wave
-  (`delivery-doctrine:delivery-loop`). Batching never removes a gate.
+- Questions batch only at the requirements grill and when held inside a wave, never past a gate.
+  One asked while anything still runs goes in the file `build-scratch --questions` prints; until
+  answered, it ends every turn in full, never as "still open" (`delivery-doctrine:delivery-loop`).
 
 ## Vertical slicing
 Each slice is one thin end-to-end vertical through every layer (in-adapter, port,

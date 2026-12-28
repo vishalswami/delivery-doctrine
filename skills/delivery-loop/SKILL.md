@@ -16,16 +16,16 @@ No planned stop inside a wave. The wave gate waits only on the user. Between ste
 says one short line (presented sessions: `delivery-doctrine:narration-cue-map`).
 
 ## Questions for the user
-A question asked while other work runs gets buried under the next notifications. So:
 - **Before a wave starts**, a question that blocks it is asked at once: nothing else runs.
-- **Inside a wave**, a slice that needs an answer only the user can give is parked: a ledger
-  line `S3 question:` and its agent id, to resume it later. The other slices go on.
-- The lead asks only when no implementer, critic or research subagent is out and no wait
-  runs but `doctrine-wait-pr` on the wave's PRs: every held question in one message, each
-  readable alone (what came up and where, the options, its recommendation, the cost if
-  wrong). Each answer resumes its parked agent (SendMessage). With the rest of the wave at
-  PR, that message is the wave gate summary (step 10).
-- What the lead can rule on itself is a ruling (a ledger line) for the wave gate summary.
+- **Inside a wave**, a slice only the user can unblock is parked (ledger: `S3 question:` and
+  its agent id) and the others go on. The lead asks once no implementer, critic or research
+  subagent is out and no wait runs but `doctrine-wait-pr` on the wave's PRs: every held
+  question in one message, which is the wave gate summary (step 10) once the rest is at PR.
+  Each answer resumes its parked agent (SendMessage). What the lead can rule on is a ruling.
+- **Asked is not seen**: each notification pushes a question up the screen. One asked while
+  anything runs goes in the file `build-scratch --questions` prints, readable alone: what came up
+  and where, options, recommendation, cost if wrong. Every turn, however small, ends with all of
+  them in full until answered or set aside. A gate is one too; its go-ahead answers no other.
 
 ## Commit modes (picked with the gear at Gate 0)
 **Solo** (local repo, no remote; the default without a shared repo) or **team** (a branch and

@@ -18,7 +18,8 @@ background, and acts on each line it prints:
 
 Then it starts the waiter again on the PRs still open, with `--skip-green` so a PR already
 green does not wake it again. The waiter keeps running while the wave gate summary is out;
-what it reports after the summary reaches the user as a short follow-up naming the PR.
+what it reports after the summary reaches the user as a short follow-up naming the PR, above the
+open questions in full.
 
 ## Merging (after the wave gate's go-ahead)
 Merge each PR once mergeable under the house rules (checks, approvals: the repository

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-usage="usage: build-scratch [-C DIR] [SPEC_FOLDER]"
+usage="usage: build-scratch [-C DIR] [SPEC_FOLDER | --questions]"
 
 if [ "${1:-}" = "-C" ]; then
   [ -d "${2:-}" ] || { echo "bad -C directory: ${2:-}" >&2; exit 2; }
@@ -21,7 +21,13 @@ esac
 root=$(dirname "$common")
 base="$root/.delivery-doctrine"
 
-if [ $# -eq 1 ]; then
+if [ "${1:-}" = "--questions" ]; then
+  case "${CLAUDE_CODE_SESSION_ID:-}" in
+    ""|*[!A-Za-z0-9_-]*) echo "--questions needs CLAUDE_CODE_SESSION_ID, which Claude Code sets" >&2; exit 2 ;;
+  esac
+  mkdir -p "$base"
+  dir="$base/questions-$CLAUDE_CODE_SESSION_ID.md"
+elif [ $# -eq 1 ]; then
   name=$(basename "${1%/}")
   case "$name" in
     ""|.|..) echo "cannot derive a scratch name from: $1" >&2; exit 2 ;;

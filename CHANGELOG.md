@@ -3,6 +3,14 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.5
+
+- Open questions: a question asked while other work runs is kept in a file per session
+  (`build-scratch --questions` prints its path) and ends every turn in full until you answer it,
+  never as "still open" or "see above".
+- New hook `open-questions.sh`: while that file holds questions, it hands them to the agent beside
+  each message and subagent report. `DOCTRINE_QUESTIONS=0` turns it off.
+
 ## 0.11.4
 
 - `doctrine-wait-run`: waits in the background on GitHub Actions runs named by run id, tag, branch
