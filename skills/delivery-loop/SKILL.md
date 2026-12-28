@@ -4,7 +4,7 @@ description: Use after Gate 2 to run the per-wave loop, and for commits and PRs 
   Commit modes, the build scratch dir and ledger, implementer dispatch into worktrees, report
   handling, review packages and the critic, the fix loop, push and PR, the wave gate, merge
   and cleanup, and inline mode.
-allowed-tools: Bash(build-scratch *) Bash(review-package *) Bash(doctrine-wait-pr *)
+allowed-tools: Bash(build-scratch *) Bash(review-package *) Bash(doctrine-wait-pr *) Bash(doctrine-wait-run *)
 ---
 
 # Delivery Loop

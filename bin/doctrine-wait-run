@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+exec python3 -I - "$@" <<'PY'
+"""Wait for GitHub Actions runs to finish: a release, a deploy, a build of main.
+
+usage: doctrine-wait-run [--repo OWNER/NAME] [--workflow NAME] [--event EVENT] [--interval SEC]
+                         [--max MIN] TARGET...
+
+TARGET is a run id or run URL, a commit SHA (short or full), or a tag or branch. A commit, tag
+or branch stands for the newest run of each workflow on it; --workflow keeps one workflow. For
+a commit only the runs its push started count (GitHub also files scheduled, issue and merge
+queue runs under it); --event picks another event.
+
+Run it in the background (run_in_background) from the main session: the shell polls, the
+session sleeps, and the exit wakes it. It exits on the first failure or held run, or once every
+target has finished. One line per event:
+  <target> FAILED <workflow> (<conclusion>[: <failed jobs>]) <commit> <link>
+  <target> SUCCESS <workflow>[ (skipped or neutral)] <commit> <link>
+  <target> HELD <workflow> <commit> <link>
+                                  the run waits on its environment: an approval or a wait timer
+  <target> NO_RUN                 no run appeared for the commit, tag or branch within 10 minutes
+  <target> still waiting (<workflow> <status>)
+A workflow that starts only after another one ends may not be there yet when the first ends:
+name it with --workflow. A branch's newest run may be an earlier commit's: check <commit>.
+Exit 0 on an event, 3 when --max passes first, 4 when gh fails (a run, commit or workflow that
+does not exist, or five failures in a row), 2 on bad usage.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import time
+
+RUN_URL = re.compile(r"https?://([^/]+)/([^/]+)/([^/]+)/actions/runs/(\d+)")
+SHA = re.compile(r"[0-9a-f]{7,40}")
+FIELDS = "databaseId,workflowName,event,headBranch,headSha,status,conclusion,url"
+PASSED = {"success", "skipped", "neutral"}
+MISSING = ("HTTP 404", "HTTP 422", "could not find any workflow", "Could not resolve")
+
+
+class Fatal(Exception):
+    pass
+
+
+def gh(repo, *args):
+    where = ["-R", repo] if repo and args[0] == "run" else []
+    done = subprocess.run(["gh", *args, *where], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        message = lines[-1] if lines else f"gh exited {done.returncode}"
+        raise (Fatal if any(m in message for m in MISSING) else RuntimeError)(message)
+    return done.stdout
+
+
+def full_sha(repo, sha):
+    *host, owner, name = (repo or "{owner}/{repo}").split("/")
+    hostname = ["--hostname", host[0]] if host else []
+    return gh(None, "api", f"repos/{owner}/{name}/commits/{sha}", *hostname, "-q", ".sha").strip()
+
+
+class Target:
+    def __init__(self, text, repo, workflow, event):
+        self.text, self.repo, self.workflow, self.event = text, repo, workflow, event
+        self.runs = []
+        url = RUN_URL.search(text)
+        if url:
+            self.text, self.repo = url.group(4), "/".join(url.group(1, 2, 3))
+        self.from_url = bool(url)
+        self.is_run = self.text.isdigit()
+        self.sha = None
+
+    def fetch(self):
+        if self.is_run:
+            try:
+                self.runs = [json.loads(gh(self.repo, "run", "view", self.text, "--json", FIELDS))]
+                return
+            except Fatal:
+                if self.runs or self.from_url or not SHA.fullmatch(self.text):
+                    raise
+                try:
+                    self.sha = full_sha(self.repo, self.text)
+                except Fatal:
+                    raise Fatal(f"no run or commit {self.text}") from None
+                self.is_run = False
+        if SHA.fullmatch(self.text):
+            if not self.sha:
+                self.sha = self.text if len(self.text) == 40 else full_sha(self.repo, self.text)
+            which = ["--commit", self.sha, "--event", self.event or "push"]
+        else:
+            which = ["--branch", self.text] + (["--event", self.event] if self.event else [])
+        if self.workflow:
+            which += ["--workflow", self.workflow]
+        newest = {}
+        for run in json.loads(gh(self.repo, "run", "list", *which, "--limit", "50", "--json", FIELDS)):
+            key = (run["workflowName"], run["event"], run["headBranch"])
+            if key not in newest or run["databaseId"] > newest[key]["databaseId"]:
+                newest[key] = run
+        self.runs = list(newest.values())
+
+    def failed(self):
+        return [r for r in self.runs if r["status"] == "completed" and r["conclusion"] not in PASSED]
+
+    def held(self):
+        return [r for r in self.runs if r["status"] == "waiting"]
+
+    def done(self):
+        return bool(self.runs) and all(r["status"] == "completed" for r in self.runs)
+
+    def failure_line(self, run):
+        why = run["conclusion"]
+        try:
+            jobs = json.loads(gh(self.repo, "run", "view", str(run["databaseId"]), "--json", "jobs"))["jobs"]
+            names = [j["name"] for j in jobs if j.get("conclusion") not in PASSED | {"", None, "cancelled"}]
+            why += ": " + ", ".join(names) if names else ""
+        except (Fatal, RuntimeError, KeyError, ValueError):
+            pass
+        return f"{self.text} FAILED {run['workflowName']} ({why}) {link(run)}"
+
+    def success_lines(self):
+        for run in self.runs:
+            note = "" if run["conclusion"] == "success" else f" ({run['conclusion']})"
+            yield f"{self.text} SUCCESS {run['workflowName']}{note} {link(run)}"
+
+    def waiting_line(self):
+        going = ", ".join(f"{r['workflowName']} {r['status']}" for r in self.runs if r["status"] != "completed")
+        return f"{self.text} still waiting ({going or 'no run yet'})"
+
+
+def link(run):
+    return f"{run['headSha'][:7]} {run['url']}"
+
+
+def report(targets, no_run):
+    failed = any(t.failed() for t in targets)
+    missing = no_run and any(not t.runs for t in targets)
+    held = any(t.held() for t in targets)
+    if not (failed or held or missing or all(t.done() for t in targets)):
+        return None
+    lines = []
+    for t in targets:
+        if t.failed() or t.held():
+            lines += [t.failure_line(r) for r in t.failed()]
+            lines += [f"{t.text} HELD {r['workflowName']} {link(r)}" for r in t.held()]
+        elif t.done():
+            lines += t.success_lines()
+        elif not t.runs and no_run:
+            lines.append(f"{t.text} NO_RUN")
+        else:
+            lines.append(t.waiting_line())
+    return lines
+
+
+def main():
+    p = argparse.ArgumentParser(prog="doctrine-wait-run", description=__doc__.split("\n")[0])
+    p.add_argument("targets", nargs="+", metavar="TARGET", help="run id or URL, commit SHA, tag or branch")
+    p.add_argument("--repo", help="OWNER/NAME (default: the current repo)")
+    p.add_argument("--workflow", help="only this workflow's runs, for a commit, tag or branch")
+    p.add_argument("--event", help="only runs this event started (default for a commit: push)")
+    p.add_argument("--interval", type=float, default=30, help="seconds between checks (default 30)")
+    p.add_argument("--max", type=float, default=90, help="minutes before giving up (default 90)")
+    p.add_argument("--no-run-after", type=float, default=600, help=argparse.SUPPRESS)
+    a = p.parse_args()
+    if a.interval < 0 or a.max < 0:
+        p.error("--interval and --max must not be negative")
+    if a.repo and not re.fullmatch(r"([^/]+/)?[^/]+/[^/]+", a.repo):
+        p.error("--repo takes OWNER/NAME")
+    targets = [Target(t, a.repo, a.workflow, a.event) for t in a.targets]
+    start, errors = time.monotonic(), 0
+    while True:
+        elapsed = time.monotonic() - start
+        try:
+            for t in targets:
+                t.fetch()
+            errors = 0
+            lines = report(targets, elapsed >= a.no_run_after)
+            if lines:
+                print("\n".join(lines))
+                sys.exit(0)
+        except Fatal as e:
+            print(f"gh failed: {e}", file=sys.stderr)
+            sys.exit(4)
+        except (RuntimeError, KeyError, TypeError, ValueError) as e:
+            errors += 1
+            if errors >= 5:
+                print(f"gh failed 5 times in a row: {e}", file=sys.stderr)
+                sys.exit(4)
+        if elapsed >= a.max * 60:
+            print(f"TIMEOUT after {a.max:g} min")
+            print("\n".join(t.waiting_line() for t in targets if not t.done()))
+            sys.exit(3)
+        time.sleep(max(0, min(a.interval, a.max * 60 - (time.monotonic() - start))))
+
+
+main()
+PY

@@ -330,6 +330,10 @@ CONTEXT = [
     (False, None, "doctrine-wait-pr --help", "allow"),
     (False, None, "gh -R o/r run view 1", "allow"),
     (False, None, "cat bin/doctrine-wait-pr", "allow"),
+    (True, None, "doctrine-wait-run v1.2.0", "allow"),
+    (False, None, "doctrine-wait-run v1.2.0", "deny"),
+    (True, "general-purpose", "doctrine-wait-run 99", "deny"),
+    (False, None, "doctrine-wait-run --help", "allow"),
 ]
 
 

@@ -24,7 +24,9 @@ what it reports after the summary reaches the user as a short follow-up naming t
 Merge each PR once mergeable under the house rules (checks, approvals: the repository
 profile, or ask) with every thread resolved, waiting through `doctrine-wait-pr` (auto-merge
 where the repository allows it and the house rules do). Enqueue at once the PRs the wave
-table does not order; an ordered one waits for what it follows or its release check. Rebase
+table does not order; an ordered one waits for what it follows or its release check
+(`doctrine-wait-run <tag or merge commit>`, in the background; HELD goes to the user, and the
+waiter starts again once they have approved it). Rebase
 only a PR that conflicts (standard tier); regenerate generated files, never hand-merge.
 
 ## Cleanup, after each merge

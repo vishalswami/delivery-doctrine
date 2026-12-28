@@ -116,7 +116,7 @@ the main session.
 | Hook | What it does |
 |---|---|
 | Doctrine | Injects the method at session start, plus your profiles (below) |
-| Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
+| Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `doctrine-wait-run`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
@@ -129,6 +129,7 @@ the main session.
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
 | `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `plan` gives it the problem statement and a spec folder (spec docs, slices.md, slice files) with the plan-critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
 | `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check (a cancelled run counts only when the commit is not green and no other run of that check finished or is still going), conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
+| `doctrine-wait-run` | Waits in the background on GitHub Actions runs (a release, a deploy, a build of main), named by run id, tag, branch or commit, and exits on the first failure, with the failed jobs, on a run held for an approval or wait timer, when no run appears within 10 minutes, or once all have finished. A commit means the runs its push started; `--event` picks another event and `--workflow` one workflow. Polls `gh` every 30 s |
 | `doctrine-diagnose` | Reports what the doctrine did in a session: gear, skills loaded and never loaded, subagents, guard denials, likely misses. `--bundle <file>` writes a scrubbed copy, with no message text, file contents or command text, to attach to a public issue |
 
 Claude Code puts `bin/` on the Bash tool's path while the plugin is enabled, so the skills call
@@ -230,7 +231,8 @@ while keeping edits gated, in `~/.claude/settings.json`:
   "permissions": {
     "allow": ["Read", "Grep", "Glob", "Task", "TodoWrite", "WebFetch", "WebSearch",
               "Bash(build-scratch *)", "Bash(review-package *)",
-              "Bash(doctrine-wait-pr *)", "Bash(doctrine-external *)"],
+              "Bash(doctrine-wait-pr *)", "Bash(doctrine-wait-run *)",
+              "Bash(doctrine-external *)"],
     "ask": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
   }
 }
@@ -316,8 +318,9 @@ when a person has read and stands behind every line.
    executes.
 5. If you touch `bin/doctrine-diagnose`, run `python3 -I tests/diagnose.py`. Its fixtures in
    `tests/fixtures/` are synthetic; never commit a real transcript.
-6. If you touch `bin/doctrine-wait-pr`, run `python3 -I tests/wait_pr.py`. It replays scripted
-   PR states through a fake `gh`.
+6. If you touch `bin/doctrine-wait-pr`, run `python3 -I tests/wait_pr.py`; for
+   `bin/doctrine-wait-run`, `python3 -I tests/wait_run.py`. They replay scripted states
+   through a fake `gh`.
 7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
    through a local fake of the chat APIs and a fake `codex`.
 8. If you touch `doctrine/DOCTRINE.md` or `hooks/inject-doctrine.sh`, run

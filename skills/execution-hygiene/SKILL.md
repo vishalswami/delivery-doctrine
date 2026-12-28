@@ -38,6 +38,9 @@ CI's, on every push.
     event (a failed check, conflict, merge, close, removal from the merge queue, auto-merge
     turned off, new review activity once quiet, all green, no checks at all) with one line
     per event, or after `--max` minutes.
+  - Workflow runs (a release, a deploy, a build of main): `doctrine-wait-run <target>...`, each
+    a run id, a tag, or a commit. It exits on the first failure, on a run held for approval, once
+    all have finished, when no run appears, or after `--max` minutes.
   - Anything else: a loop with a maximum wait, such as
     `for i in $(seq 1 30); do <status is final> && break; sleep 60; done`.
   - The guard denies these waits in the foreground, and in a subagent at all: a subagent

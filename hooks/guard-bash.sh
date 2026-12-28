@@ -1,7 +1,7 @@
 #!/bin/bash
 # PreToolUse guard for Bash: blocks destructive commands the doctrine enforces
 # rather than instructs. Allows git push --force-with-lease (rebasing a PR onto new main).
-# Waits (sleep-poll loops, doctrine-wait-pr, gh watchers) pass only in main-session background commands.
+# Waits (sleep-poll loops, doctrine-wait-pr, doctrine-wait-run, gh watchers) pass only in main-session background commands.
 # DOCTRINE_GUARD=0 turns it off; DOCTRINE_GUARD_HYGIENE=0 keeps only the destructive rules.
 export HOOK_INPUT="$(cat)"
 [ "${DOCTRINE_GUARD:-1}" = "0" ] && exit 0
@@ -110,7 +110,7 @@ def watcher(words):
     if words[:1] in (["bash"], ["sh"]):
         words = words[1:]
     name = words[0].rsplit("/", 1)[-1] if words else ""
-    if name == "doctrine-wait-pr":
+    if name in ("doctrine-wait-pr", "doctrine-wait-run"):
         return True
     if name != "gh":
         return False
@@ -132,9 +132,9 @@ def hygiene(command):
     loop = re.search(r'\b(while|until|for)\b.*?\bdo\b((?!\bdone\b).)*\bsleep\b', text, flags=re.S)
     if loop or any(watcher(c.split()) for c in commands(text)):
         if subagent:
-            return "a subagent does not wait: a sleep-poll loop or watcher (doctrine-wait-pr, gh run watch, gh pr checks --watch), even in the background, keeps the lead waiting on this agent; report what you started (run id, link, PR) and return, and the lead waits for it (see execution-hygiene)"
+            return "a subagent does not wait: a sleep-poll loop or watcher (doctrine-wait-pr, doctrine-wait-run, gh run watch, gh pr checks --watch), even in the background, keeps the lead waiting on this agent; report what you started (run id, link, PR) and return, and the lead waits for it (see execution-hygiene)"
         if not background:
-            return "waits (a sleep-poll loop, doctrine-wait-pr, gh run watch, gh pr checks --watch) run only in the background (run_in_background), where their exit wakes the session; give a loop a maximum wait. Scoped checks run in the foreground without a loop (see execution-hygiene)"
+            return "waits (a sleep-poll loop, doctrine-wait-pr, doctrine-wait-run, gh run watch, gh pr checks --watch) run only in the background (run_in_background), where their exit wakes the session; give a loop a maximum wait. Scoped checks run in the foreground without a loop (see execution-hygiene)"
     if "DOCTRINE_WIDE_TESTS=1" in command:
         return None
     for c in commands(text):
