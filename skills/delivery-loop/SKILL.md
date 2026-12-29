@@ -23,9 +23,9 @@ says one short line (presented sessions: `delivery-doctrine:narration-cue-map`).
   question in one message, which is the wave gate summary (step 10) once the rest is at PR.
   Each answer resumes its parked agent (SendMessage). What the lead can rule on is a ruling.
 - **Asked is not seen**: each notification pushes a question up the screen. One asked while
-  anything runs goes in the file `build-scratch --questions` prints, readable alone: what came up
-  and where, options, recommendation, cost if wrong. Every turn, however small, ends with all of
-  them in full until answered or set aside. A gate is one too; its go-ahead answers no other.
+  anything runs goes in the file `build-scratch --questions` prints, in the shape of
+  `references/questions.md` (read it before the first). Every turn ends with all of them; an
+  answered or set-aside one leaves first thing. A gate is one too; its go-ahead answers no other.
 
 ## Commit modes (picked with the gear at Gate 0)
 **Solo** (local repo, no remote; the default without a shared repo) or **team** (a branch and

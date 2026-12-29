@@ -3,6 +3,13 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.11.6
+
+- Open questions have a fixed shape, about ten lines: the decision in plain words, who raised it,
+  what it is with an example, why it matters and how often, the options with their cost, the
+  recommendation (`skills/delivery-loop/references/questions.md`).
+- In the wave gate summary the open questions are its Decisions needed, not repeated below it.
+
 ## 0.11.5
 
 - Open questions: a question asked while other work runs is kept in a file per session

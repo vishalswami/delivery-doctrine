@@ -117,7 +117,7 @@ the main session.
 |---|---|
 | Doctrine | Injects the method at session start, plus your profiles (below) |
 | Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `doctrine-wait-run`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
-| Open questions | Questions asked while other work runs are kept in a file until you answer, one per session: a new session starts with none. While it holds any, each message and subagent report hands them back to the agent, so its reply ends with them in full instead of leaving them further up the screen |
+| Open questions | Questions asked while other work runs are kept in a file until you answer, each saying who raised it, what it is, why it matters and the options, one per session: a new session starts with none. While it holds any, each message and subagent report hands them back to the agent, so its reply ends with them in full instead of leaving them further up the screen |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
