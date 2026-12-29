@@ -118,6 +118,7 @@ the main session.
 | Doctrine | Injects the method at session start, plus your profiles (below) |
 | Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `doctrine-wait-run`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
 | Open questions | Questions asked while other work runs are kept in a file until you answer, each saying who raised it, what it is, why it matters and the options, one per session: a new session starts with none. While it holds any, each message and subagent report hands them back to the agent, so its reply ends with them in full instead of leaving them further up the screen |
+| Questions panel | Shows those questions beside the conversation in fullscreen rendering (`/tui fullscreen`), or one line each above the prompt otherwise, until you reply. `/questions` moves the keyboard into it: ↑ ↓ scroll, 1–8 jump, x closes, Esc returns. Needs Claude Code 2.1.337 or later |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
@@ -217,7 +218,7 @@ Set in the `env` block of `~/.claude/settings.json`.
 | `DOCTRINE_SKILL_CHECK=0` | on | Turn off the per-message skill check |
 | `DOCTRINE_CODEX_ENV=A,B` | none | Extra environment variables `doctrine-external` passes to `codex` (it passes an allowlist only) |
 | `DOCTRINE_METRICS_DIR=<dir>` | `~/.claude/doctrine-metrics` | Where `doctrine-external` appends one JSON line per run (`external.jsonl`: model, mode, exit, seconds, tokens, cost); `off` turns it off |
-| `DOCTRINE_QUESTIONS=0` | on | Turn off the open-questions reminder |
+| `DOCTRINE_QUESTIONS=0` | on | Turn off the open-questions reminder and panel |
 | `DOCTRINE_ANCHOR=0` | on | Turn off the long-session anchor |
 | `DOCTRINE_ANCHOR_TOKENS` | `150000` | Context size at which the anchor starts |
 | `DOCTRINE_KEEP_AWAKE=0` | on | Turn off keep-awake (macOS) |
@@ -242,6 +243,20 @@ while keeping edits gated, in `~/.claude/settings.json`:
 
 Adding plain `"Bash"` to `allow` runs every shell command unasked, with only the guard's
 blocklist as a brake. Do that only if you accept the risk.
+
+### One key for the questions panel
+
+To open the panel and move into it with Ctrl+Q, and back with Ctrl+Q, in
+`~/.claude/keybindings.json`:
+
+```json
+{
+  "bindings": [
+    { "context": "Chat", "bindings": { "ctrl+q": "command:questions" } },
+    { "context": "Pane", "bindings": { "ctrl+q": "abovePrompt:leave" } }
+  ]
+}
+```
 
 ## Verify and update
 

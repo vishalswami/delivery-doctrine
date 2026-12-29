@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.12.0
+
+- Open questions show in a panel beside the conversation in fullscreen rendering
+  (`/tui fullscreen`), or as one line each above the prompt otherwise. Once you
+  reply the questions are hidden, and only those still open return. Needs Claude Code 2.1.337 or
+  later; older versions run the plugin without them.
+- `/questions` opens the panel and moves the keyboard into it. README shows how to bind it to a key.
+- `DOCTRINE_QUESTIONS=0` turns off the panel too.
+
 ## 0.11.6
 
 - Open questions have a fixed shape, about ten lines: the decision in plain words, who raised it,
