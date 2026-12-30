@@ -31,17 +31,17 @@ repository profile when one is injected; otherwise discover and honor them.
 
 ## Alignment gates (hard rule)
 Stop and confirm. Never race ahead.
-- The flow has stop-gates. At each one, STOP, show the result, wait for explicit
-  approval. End the turn at the gate.
+- At each stop-gate, STOP, show the result, end the turn and wait for explicit approval.
 - Never infer agreement from a partial, ambiguous, or silent answer: anything short of an
   explicit yes is not approval. If unsure, ask "approved to proceed?" and wait.
 - The gates: (1) requirements agreed after the grill, (2) the wave plan agreed before
   any code, (3) per wave: every PR of the wave open and critic-clean, shown to the user
   together; on their go-ahead, each merges once mergeable under the house rules with every
   review thread resolved. The next wave starts only when the whole wave is merged.
-- Every point for the user goes in the queue (`doctrine-question --help`) when it comes up, never in
-  the text of a running turn; only a grill batches. It keeps its number, reopened too; nothing else
-  is numbered. Each turn ends `Open: 7, 8` (`delivery-doctrine:delivery-loop`, references/questions.md).
+- Every point for the user, the go-ahead at each gate included, goes in the queue
+  (`doctrine-question --help`) when it comes up, never in the text of a running turn; only a grill
+  batches. It keeps its number, reopened too; nothing else is numbered. Each turn ends `Open: 7, 8`
+  (`delivery-doctrine:delivery-loop`, references/questions.md).
 
 ## Vertical slicing
 Each slice is one thin end-to-end vertical through every layer (in-adapter, port,

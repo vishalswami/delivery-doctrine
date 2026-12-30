@@ -8,9 +8,11 @@ prints. Never edit that file by hand. Outside a git repository the script refuse
 points in the chat by the same rules.
 
 ## The queue
-- **What goes in**: grill questions, slice questions, gate go-aheads. Not a passing clarification,
-  and not what the lead can rule on: a ruling is listed in the summary, and the user can open it as
-  a point.
+- **What goes in**: grill questions, slice questions, the go-ahead at each gate (requirements, wave
+  plan, merge). Not a passing clarification, and not what the lead can rule on: a ruling is listed
+  in the summary, and the user can open it as a point.
+- **Two places, no repeats**: the message holds the work (research, findings, the plan), the point
+  holds what the user decides on. Never "do you approve ...?" in the message for what a point asks.
 - **New**: add it in the turn it comes up. The script prints the number, and says whether the
   message must write the point out too (no panel) or not. The message itself holds the reply: what
   was agreed, found or done. It ends with one line naming every open point, `Open: 7, 8`. "Show 7"
@@ -28,16 +30,16 @@ points in the chat by the same rules.
 - **Only in the queue**: no question in the short lines between tool calls, in an explanation or in
   a subagent's relayed report. Collect them and add them.
 - **Research** the user asked for on 7 keeps 7 open. Its result goes in the message, and in a file
-  in the scratch dir, since later messages push it off the screen; `revise 7` gets a summary of two
-  or three sentences, that file's path, what is left to decide, if only "close it?", and
-  Recommended.
+  in the scratch dir, since later messages push it off the screen; in `revise 7`, **New:** is a
+  summary of two or three sentences, that file's path and what is left to decide, if only "close
+  it?".
 - **Their answer** comes by number, however it is separated: "1 yes 2 explain more", a line each,
   dots between. A number starts a point when it is open, settled or the next free one, and it reads
   as one: in "2 30 days" the 30 is the answer. Take each on its own. A clear one closes it (`close
   7 "<the decision in words>"`, never only the option's letter: the options go with it). "Explain",
-  "research this", a condition or half an answer keeps it open: `revise 7`, its new body with **You
-  said:**, **New since then:** and **Recommended: ...**, and only that is shown. An answer without
-  a number counts when one point is open or it plainly fits one; otherwise ask.
+  "research this", a condition or half an answer keeps it open: `revise 7` in the same turn, also
+  when the message explains it, or the panel goes on showing the old text. An answer without a
+  number counts when one point is open or it plainly fits one; otherwise ask.
 - **A settled number** ("2 yes but also a cloud way") takes that point up again: `revise 2` in the
   same turn, before any research, whatever else is open. Never a new number for it, and never only
   a reply in the chat.
@@ -64,9 +66,9 @@ points in the chat by the same rules.
   is refused: describe the command in words.
 
 ## The shape
-The body is everything below the heading. The script refuses one without From or Recommended, with
-numbered lines, with options that are not bullets, with parts not separated by a blank line, or
-with a paragraph over 320 characters.
+The body is everything below the heading. The script refuses one without Recommended, a new point
+without From, a follow-up without So far, numbered lines, options that are not bullets, parts not
+separated by a blank line, or a paragraph over 320 characters.
 ```
 ## Accept an order whose total does not match its lines?
 *From: S1 implementer (order import), PR #142*
@@ -96,4 +98,24 @@ A subagent's report (NEEDS_CONTEXT, BLOCKED, a critic's finding) is written for 
 Rewrite it in this shape; drop its worktree, commits and test counts. A grill question can be
 shorter: the heading, From, the options and the recommendation.
 
-A gate's go-ahead is shorter: the heading, From, each PR with what it does, and Recommended.
+**A follow-up** is shorter each time. The body before it goes; one line keeps where it stands:
+```
+**So far:** one column keeps only the last note; the existing table keeps them all.
+
+**You said:** what is this table?
+
+**New:** it holds the notes for holds and claims. Account notes would be saved the same way, with no
+hold or claim needed first.
+
+- **a.** Existing table
+- **b.** New column
+
+**Recommended: a**
+```
+
+**A gate's go-ahead** says under **What this is** what a yes covers, a bullet each:
+- Requirements: every one of them, the edge cases and what is not included, however many lines that
+  takes. Where the panel shows the point, the message does not repeat them. Options: approve, or say
+  what to change.
+- Wave plan: each slice, what it does and its wave. The table and the walk stay in the message.
+- Merge: each PR and what it does.

@@ -75,11 +75,13 @@ Carry the labels into the requirements summary so Gate 1 shows exactly what's in
 deferred, and what's unresolved.
 
 ## Gate 1 — requirements agreed
-Stop. Present the locked requirements, the canonical terms, the domain shape, and
-the acceptance tests. Wait for explicit approval. Batching the questions never
-removes this gate. When a profile names a `plan-reviewer` and the plan-critic will run (full
-gear, not a live session), end with one line: `Plan review: plan-critic + <id>[, <id>]. Say
-"plan-critic only" to skip <id>.` (`delivery-doctrine:external-models`).
+Stop. The locked requirements are one point (`doctrine-question add`): a bullet each, the edge
+cases and what is not included with them. Where the panel shows it, the message does not repeat
+them: it holds the canonical terms, the domain shape and the acceptance tests. Wait for explicit
+approval; batching the questions never removes this gate. When a profile names a `plan-reviewer`
+and the plan-critic will run (full gear, not a live session), the point has one more line: `Plan
+review: plan-critic + <id>[, <id>]. Say "plan-critic only" to skip <id>.`
+(`delivery-doctrine:external-models`).
 
 ## Handoff
 On approval, write the Gate 1 documents to the spec folder (the repository profile names it;

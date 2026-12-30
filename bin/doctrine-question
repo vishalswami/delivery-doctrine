@@ -33,7 +33,12 @@ SHAPE = """The body, with a blank line between its parts and no paragraph over 3
 
 **Recommended: a**, and the reason.
 
-A follow-up (`revise`) has **You said:** and **New since then:** in place of the first three parts.
+A follow-up (`revise`) replaces the whole body, and stays short: **So far:** (one line: what the
+point is and where it stands), **You said:**, **New:** (only what is new), the options in a few
+words each, **Recommended: ...**.
+
+A gate's go-ahead is a point too. Requirements: **What this is:** holds them all, one bullet each.
+A wave plan: one bullet per slice, what it does and its wave. A merge: one bullet per PR.
 Nothing in it is numbered: letters for the options, bullets for the rest."""
 LONGEST = 320
 SHOW = "Write it out in this turn's last message, unless a note beside this says that the panel shows it."
@@ -126,8 +131,11 @@ def misshapen(body, is_new):
         return next((line for line in lines if re.match(pattern, line)), None)
 
     wrong = []
-    if is_new and first(r"\*From: .+\*$") is None:
+    whole = first(r"\*From: .+\*$")
+    if is_new and whole is None:
         wrong.append("it does not say who asks: `*From: ...*` on a line of its own")
+    if not is_new and whole is None and first(r"\*\*So far:\*\* ") is None:
+        wrong.append("a follow-up starts with where the point stands: `**So far:** ...`, one line")
     if first(r"\*\*Recommended: ") is None:
         wrong.append("no line starts with `**Recommended: <option>**`, the colon inside the bold")
     numbered, loose = first(r"\d+[.)]\s"), first(r"(\*\*)?[A-Za-z][.)](\*\*)?\s")

@@ -24,15 +24,15 @@ In a profile's `## Models` (the personal profile usually; a repository profile w
   `codex/` analysis or plan-reviewer model,
   MCP servers from the user's `~/.codex/config.toml` it may use, each with the read-only tools
   it may call (names from `codex mcp get <server>`). A server without a list here or
-  `enabled_tools` in config.toml is refused, and so is one disabled there. The prompt tells
-  Codex to look up only, but the list is the real limit: list read tools only. Its url,
-  command and args are visible to `ps` on this machine; its `env` values are not.
+  `enabled_tools` in config.toml is refused, and so is one disabled there. The list is the real
+  limit, not the prompt: list read tools only. A server that does not load stops the run (exit 4):
+  tell the user, who may need `codex mcp login <server>`. `ps` shows its url, command and args, not `env`.
 - `off` turns any of them off. Unset, everything stays on Claude.
 
 Ids name the provider: `openrouter/<vendor>/<model>` (key `OPENROUTER_API_KEY`, per token),
 `openai/<model>` (key `OPENAI_API_KEY`, per token), `codex/<model>` (the user's Codex login and
-plan quota; runs `codex exec` read-only in `--dir`, without the user's Codex config, so no
-MCP servers unless `analysis-mcp` or `plan-reviewer-mcp` names them, an allowlisted environment,
+plan quota; runs `codex exec` read-only in `--dir`, without the user's Codex config or the apps of
+their ChatGPT account, no MCP servers but those the two settings above name, an allowlisted environment,
 and only the core environment for its own shell commands). `codex/openrouter/<vendor>/<model>`
 runs an OpenRouter model inside Codex the same way, so it can read the code and call MCP tools;
 it bills `OPENROUTER_API_KEY` (the one key Codex then gets) and works in turns, so it spends

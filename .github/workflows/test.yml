@@ -24,6 +24,7 @@ jobs:
       - run: python3 -I tests/inject.py
       - run: python3 -I tests/question.py
       - run: python3 -I tests/questions.py
+      - run: python3 -I tests/skill_check.py
 
   panel:
     strategy:

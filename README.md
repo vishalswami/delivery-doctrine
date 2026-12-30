@@ -183,22 +183,23 @@ have, and can go finer:
 
 Values are model aliases (opus, sonnet, haiku, fable). An agent entry beats a kind of task, which beats a tier.
 
-`second-reviewer`, `plan-reviewer` and `analysis` take non-Claude ids: `openrouter/<vendor>/<model>`
-(ids from openrouter.ai/models; `OPENROUTER_API_KEY`), `openai/<model>` (`OPENAI_API_KEY`) or
-`codex/<model>` (your Codex login; codex-family models go here, since `openai/` uses chat
-completions), or `codex/openrouter/<vendor>/<model>` (an OpenRouter model run inside Codex, so it
-can read the code and use MCP tools; more tokens than plain `openrouter/`). An id may end in
-`@<effort>` (none to xhigh); `codex/` defaults to medium. A key comes from your environment,
-or, so a session from an older terminal still finds it, from the macOS Keychain
-(`security add-generic-password -s delivery-doctrine -a OPENROUTER_API_KEY -w` prompts for it) or
-`~/.config/delivery-doctrine/keys` (`NAME=value`, `chmod 600`). Codex's read-only sandbox can
-read the whole machine, though it is told to stay in the slice's folder. With `analysis` set,
-research splits: a Claude subagent gathers facts with its tools (code, MCP servers, documents,
-read-only queries) and the chosen model judges them. A `codex/` analyst with `analysis-mcp`
-needs no split: it reads the repo and calls the MCP tools you list (from your Codex config)
-itself; `plan-reviewer-mcp` does the same for a `codex/` plan reviewer. The ledger and the
-wave gate summary record what each model found, kept and cost, so you can compare models on your own code. Rules:
-`external-models`.
+`second-reviewer`, `plan-reviewer` and `analysis` take non-Claude ids:
+`openrouter/<vendor>/<model>` (ids from openrouter.ai/models; `OPENROUTER_API_KEY`),
+`openai/<model>` (`OPENAI_API_KEY`) or `codex/<model>` (your Codex login; codex-family models go
+here, since `openai/` uses chat completions), or `codex/openrouter/<vendor>/<model>` (an
+OpenRouter model run inside Codex, so it can read the code and use MCP tools; more tokens than
+plain `openrouter/`). An id may end in `@<effort>` (none to xhigh); `codex/` defaults to medium.
+A key comes from your environment, or, so a session from an older terminal still finds it, from
+the macOS Keychain (`security add-generic-password -s delivery-doctrine -a OPENROUTER_API_KEY
+-w` prompts for it) or `~/.config/delivery-doctrine/keys` (`NAME=value`, `chmod 600`). Codex's
+read-only sandbox can read the whole machine, though it is told to stay in the slice's folder;
+it gets none of your Codex config but the MCP servers you name, and none of the apps connected
+to your ChatGPT account. With `analysis` set, research splits: a Claude subagent gathers facts
+with its tools (code, MCP servers, documents, read-only queries) and the chosen model judges
+them. A `codex/` analyst with `analysis-mcp` needs no split: it reads the repo and calls the MCP
+tools you list (from your Codex config) itself; `plan-reviewer-mcp` does the same for a `codex/`
+plan reviewer. The ledger and the wave gate summary record what each model found, kept and cost,
+so you can compare models on your own code. Rules: `external-models`.
 
 ### House conventions
 
@@ -345,6 +346,7 @@ when a person has read and stands behind every line.
 7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
    through a local fake of the chat APIs and a fake `codex`. If you touch
    `hooks/open-questions.sh` or `bin/build-scratch`, run `python3 -I tests/questions.py`; for
+   `hooks/skill-check.sh`, `python3 -I tests/skill_check.py`; for
    `bin/doctrine-question`, `python3 -I tests/question.py`; for `hooks/questions-panel.tsx`,
    `claude plugin test .`.
 8. If you touch `doctrine/DOCTRINE.md` or `hooks/inject-doctrine.sh`, run

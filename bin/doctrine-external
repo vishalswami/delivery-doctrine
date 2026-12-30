@@ -255,6 +255,7 @@ def mcp_overrides(specs):
     """Codex -c overrides for the named servers only (run with --ignore-user-config, so nothing
     else from config.toml loads), the env names they need kept, and their env values. Values of
     a server's `env` table go into the process environment, never onto the command line.
+    `required` makes codex wait for the server and stop when it does not load.
     `-c` is marked deprecated in codex 0.177 but still applied; its replacement would be
     editing config.toml, which this avoids."""
     if not specs:
@@ -287,6 +288,7 @@ def mcp_overrides(specs):
             conf["enabled_tools"] = listed
         if not conf.get("enabled_tools"):
             fail(2, f"MCP server {name!r} needs a tool list: --mcp {name}:tool,tool, or enabled_tools in config.toml")
+        conf["required"] = True
         keep |= set(map(str, conf.get("env_vars", [])))
         keep |= {str(conf["bearer_token_env_var"])} if conf.get("bearer_token_env_var") else set()
         keep |= set(map(str, (conf.get("env_http_headers") or {}).values()))
@@ -344,7 +346,7 @@ def codex_call(model, effort, system, user, timeout, workdir, mcp, keep, extra):
         last = os.path.join(tmp, "last.md")
         cmd = [os.environ.get("DOCTRINE_CODEX", "codex"), "exec"] + gateway + ["-m", model, "-c", f'model_reasoning_effort="{effort}"', "-s", "read-only",
                "-C", workdir, "--ephemeral", "--ignore-user-config", "--skip-git-repo-check", "--color", "never",
-               "-c", 'shell_environment_policy.inherit="core"', "-c", 'approval_policy="never"',
+               "-c", 'shell_environment_policy.inherit="core"', "-c", 'approval_policy="never"', "-c", "features.apps=false",
                "--json", "-o", last] + mcp + ["-"]
         allow = ENV_ALLOW | keep | {n.strip() for n in os.environ.get("DOCTRINE_CODEX_ENV", "").split(",") if n.strip()}
         env = {k: v for k, v in os.environ.items() if k in allow or k.startswith("LC_")}

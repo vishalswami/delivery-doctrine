@@ -110,9 +110,9 @@ runs beside it (`delivery-doctrine:external-models`). Fold the findings in befor
 gear and live sessions skip it: the slice-walk stands in.
 
 ## Gate 2 — wave plan agreed
-Stop. In full gear (not live), open with the plan-critic's verdict and each plan reviewer's
-line: without them it is not Gate 2. Present the wave table, slices, MVP vertical and deferrals;
-wait for explicit approval. Walk each slice aloud (Cue, acceptance test, dependencies, Risk).
+Stop. In full gear (not live), open with the plan-critic's verdict and each plan reviewer's line:
+without them it is not Gate 2. The message walks the wave table, slices (Cue, acceptance test,
+dependencies, Risk), MVP vertical and deferrals; the go-ahead is a point (`doctrine-question add`).
 
 ## Handoff
 After approval, the per-wave loop runs: all slices of a wave start together, each

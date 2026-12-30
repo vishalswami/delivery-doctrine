@@ -3,6 +3,22 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.13.1
+
+- `doctrine-external` runs Codex without the apps connected to your ChatGPT account (mail, chat,
+  documents, code hosts), for every `codex/` model.
+- An MCP server named with `--mcp` has to load: Codex waits for it, and the run stops with an error
+  when it does not, instead of going on without its tools.
+- The go-ahead at every gate is a point in the queue: requirements, wave plan and merge. The
+  requirements are listed there, a bullet each, and the reply does not repeat them when the panel
+  shows them.
+- When your message names an open point, the lead is told to close or update it in that turn.
+- A follow-up on a point is short: where it stands in one line, what you said, what is new, the
+  options and a recommendation.
+- With no point open, a short reminder still tells the lead where a question goes.
+- After an update, a resumed session is told which of its loaded skills come from another version,
+  so it loads them again.
+
 ## 0.13.0
 
 - Every point that needs you has a number that it keeps through replies, research and follow-ups

@@ -10,6 +10,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "bin", "doctrine-question")
 BODY = "*From: S3 implementer*\n\n**Recommended: a**, it is safer.\n"
+FOLLOW_UP = "**So far:** the sum decides.\n\n**You said:** explain more.\n\n**New:** it costs a day.\n\n- **a.** The sum.\n- **b.** Reject.\n\n**Recommended: a**\n"
 
 
 class Queue:
@@ -61,17 +62,17 @@ def main():
                "## Closed\n- 2 · Question b? -> yes, merge S3 first\n" in q.text, q.text)
         got = q.run("close", "Q3", " ")
         expect("given_a_number_written_with_a_q_when_closing_then_it_is_understood", "the answer" in got[2], got)
-        got = q.run("revise", "2", body="**New since then:** the freeze moved.\n\n**Recommended: wait**")
+        got = q.run("revise", "2", body="**So far:** S3 goes first.\n\n**New:** the freeze moved.\n\n**Recommended: wait**")
         expect("given_a_closed_point_when_revised_then_it_is_open_again_under_its_number",
-               got[1].startswith("2 reopened. Next free: 4") and "## 2 · Question b?\n**New since then:** the freeze moved.\n" in q.text
+               got[1].startswith("2 reopened. Next free: 4") and "## 2 · Question b?\n**So far:** S3 goes first.\n" in q.text
                and "- 2 ·" not in q.text, q.text)
         q.run("close", "2", "yes, merge S3 first")
         got = q.add("Question d?")
         expect("given_a_closed_number_when_adding_then_it_is_not_reused", got[1].startswith("4 "), got)
 
-        got = q.run("revise", "3", body="**You said:** explain more.\n\n**New since then:** it costs a day.\n\n**Recommended: a**")
+        got = q.run("revise", "3", body=FOLLOW_UP)
         expect("given_a_follow_up_when_revising_then_number_and_heading_stay_and_the_body_is_new",
-               got[0] == 0 and "## 3 · Question c?\n**You said:** explain more." in q.text and q.text.count(BODY.strip()) == 2, q.text)
+               got[0] == 0 and f"## 3 · Question c?\n{FOLLOW_UP.strip()}\n" in q.text and q.text.count(BODY.strip()) == 2, q.text)
         got = q.run("revise", "3", "--heading", "Question c, or later?", body=BODY)
         expect("given_a_new_heading_when_revising_then_the_number_stays", "## 3 · Question c, or later?\n" in q.text, q.text)
 
@@ -101,6 +102,9 @@ def main():
             expect(f"given_{name}_when_adding_then_it_is_accepted", got[0] == 0, got)
         got = q.run("revise", "1", body="1. one\n\n**Recommended: a**")
         expect("given_a_numbered_list_when_revising_then_it_is_refused", got[0] == 2 and q.text == before, got)
+        got = q.run("revise", "1", body="**You said:** explain more.\n\n**New:** it costs a day.\n\n**Recommended: a**")
+        expect("given_a_follow_up_without_where_it_stands_when_revising_then_it_is_refused",
+               got[0] == 2 and "**So far:**" in got[2] and q.text == before, got)
         got = q.run("--help")
         expect("given_the_help_when_read_then_it_shows_the_shape", got[0] == 0 and "- **a.**" in got[1], got)
 

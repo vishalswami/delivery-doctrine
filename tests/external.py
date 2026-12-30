@@ -203,6 +203,8 @@ esac
                 problems.append("codex prompt lacks sandbox note, package or critic body")
             if open(cargs + ".keys").read().strip() != "0":
                 problems.append("codex saw an API key in its environment")
+            if "-c features.apps=false" not in args:
+                problems.append("the apps of the ChatGPT login are not turned off")
             return problems + (["an HTTP request was sent"] if Fake.seen else [])
         case("codex review, no key needed", cbase, 0, ["codex says: With fixes", "Codex login, 17,218 in (6,431 cached), 146 out"], key="",
              extra_env=cenv, check=codex_shape)
@@ -268,7 +270,8 @@ esac
             args, stdin = open(cargs).read(), open(cstdin).read()
             problems = []
             for want in ('mcp_servers.docs-mcp.url="https://mcp.example.com/mcp"',
-                         'mcp_servers.docs-mcp.enabled_tools=["search", "fetch"]', "--ignore-user-config"):
+                         'mcp_servers.docs-mcp.enabled_tools=["search", "fetch"]', "--ignore-user-config",
+                         "-c mcp_servers.docs-mcp.required=true", "-c features.apps=false"):
                 if want not in args:
                     problems.append(f"args lack {want}")
             if "other" in args or "SECRET" in args or "enabled=" in args.replace("enabled_tools", ""):

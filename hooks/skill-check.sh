@@ -1,7 +1,9 @@
 #!/bin/bash
 # UserPromptSubmit: asks for a written YES/NO on the doctrine skills that could apply before
 # acting, then loading every YES. A written decision per skill makes skill loading reliable
-# where a plain reminder does not. Candidates follow the repository's language.
+# where a plain reminder does not. Candidates follow the repository's language. A resumed session
+# keeps the text of the skills it loaded, so skills loaded from another version of the plugin are
+# named, to be loaded again.
 # DOCTRINE_SKILL_CHECK=0 turns it off.
 export HOOK_INPUT="$(cat)"
 [ "${DOCTRINE_SKILL_CHECK:-1}" = "0" ] && exit 0
@@ -72,6 +74,38 @@ def candidates(cwd):
     return found
 
 
+LOADED = "Base directory for this skill: "
+
+
+def outdated(transcript):
+    here = os.path.realpath(os.environ.get("CLAUDE_PLUGIN_ROOT") or "")
+    latest = {}
+    try:
+        with open(transcript, "rb") as f:
+            entries = [line for line in f if LOADED.encode() in line]
+    except OSError:
+        return []
+    for line in entries:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        content = (entry.get("message") or {}).get("content")
+        if entry.get("type") == "attachment":
+            texts = [s.get("content") for s in (entry.get("attachment") or {}).get("skills") or []]
+        elif entry.get("type") == "user" and entry.get("isMeta") and isinstance(content, list):
+            texts = [b.get("text") for b in content]
+        else:
+            continue
+        for text in texts:
+            found = re.match(re.escape(LOADED) + r"(.+)/skills/([\w-]+)\n", text or "")
+            root = os.path.realpath(found[1]) if found else ""
+            if found and (root == here or re.search(r"/delivery-doctrine(/[\w.-]+)?$", root)):
+                latest[found[2]] = root
+    return sorted(name for name, root in latest.items()
+                  if root != here and os.path.isdir(os.path.join(here, "skills", name)))
+
+
 try:
     data = json.loads(os.environ.get("HOOK_INPUT") or "{}")
     prompt = (data.get("prompt") or "").strip()
@@ -81,6 +115,13 @@ try:
                 "`Skills: <name> YES|NO, ...` deciding each candidate below for this message, then load\n"
                 "every YES with the Skill tool (delivery-doctrine:<name>). A question or chat that needs\n"
                 "no work: write `Skills: none` and answer.\n" + lines)
+        try:
+            old = outdated(data.get("transcript_path") or "")
+        except Exception:
+            old = []
+        if old:
+            text += ("\nThis session holds these skills from another version of the plugin: " + ", ".join(old) + ".\n"
+                     "\"Already loaded\" does not count for them: load one again before the next step that uses it.")
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}))
 except Exception:
     pass

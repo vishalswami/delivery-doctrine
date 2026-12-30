@@ -20,8 +20,8 @@ doctrine's execution rule; `delivery-doctrine:delivery-loop`, Inline mode).
 ## The flow
 1. **Grill, scope-appropriate**: `delivery-doctrine:grill-fast`, or `delivery-doctrine:grill-brownfield`
    on existing code, even in low gear — a small task shrinks the grill; it does not remove it.
-   Lock what's being built, its acceptance check and the walking skeleton in one line: one
-   approval covers Gates 1 and 2.
+   Lock what's being built, its acceptance check and the walking skeleton in one short point
+   (`doctrine-question add`): one approval covers Gates 1 and 2.
 2. **Walking skeleton, test-first.** Inline, this session is the implementer, so first load
    the language profile it would: Go → `delivery-doctrine:go-style`, `delivery-doctrine:go-testing`;
    Python → `delivery-doctrine:python-style`, `delivery-doctrine:pytest-testing`; Java →
