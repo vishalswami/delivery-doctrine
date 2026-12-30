@@ -100,6 +100,40 @@ def main():
                            ("a_gate", "*From: the lead*\n\n- PR #1: adds the import\n- PR #2: adds the export\n\n**Recommended: yes**")):
             got = kept.run("add", "X?", body=body)
             expect(f"given_{name}_when_adding_then_it_is_accepted", got[0] == 0, got)
+        gates = Queue(top, "gates")
+        merge = "*From: wave gate, wave 1*\n\n- **#142** order import: keeps and flags an order whose total is off.\n\n**After the merge:** refresh the reporting schema by hand.\n"
+        for name, heading, body in (("a_merge", "Merge #142?", merge), ("requirements", "Approve the requirements for notes?", "*From: requirements grill*\n\n**What this is:** a note on an account.\n\n- One text field.\n")):
+            got = gates.run("add", heading, body=body)
+            expect(f"given_{name}_with_nothing_to_choose_when_adding_then_no_recommendation_is_asked_for", got[0] == 0, got)
+        listed = gates.text
+        choice = "\n- **a.** All now.\n- **b.** #142 after the freeze.\n"
+        for name, heading, body, says in (("a_merge_that_says_why_it_matters", "Merge #142?", merge + "\n**Why it matters:** a merge puts it in development.\n", "Why it matters"),
+                                          ("a_merge_that_only_recommends_merging", "Merge #142?", merge + "\n**Recommended: yes**, the critic approved it.\n", "Recommended"),
+                                          ("a_merge_with_a_choice_and_no_recommendation", "Merge #142?", merge + choice, "Recommended: <"),
+                                          ("an_option_to_change_something", "Accept it?", BODY + "\n- **a.** Yes.\n- **b.** Change something first. Say what.\n", "not a choice")):
+            got = gates.run("add", heading, body=body)
+            expect(f"given_{name}_when_adding_then_it_is_refused_with_the_reason", got[0] == 2 and says in got[2].split("The body, with")[0] and gates.text == listed, got)
+        noise = "\n**What this is:** merging puts it on main.\n\n**Why it matters:** the critic approved it.\n\n**Recommended: merge**\n"
+        for name, heading, body in (("without_the_gate_in_its_source", "Merge #142?", "*From: the lead, wave 1*\n" + noise), ("called_shipping", "Ship wave 1?", "*From: wave gate*\n" + noise),
+                                    ("asked_as_ok", "OK to merge #142?", "*From: wave gate*\n" + noise)):
+            got = gates.run("add", heading, body=body)
+            expect(f"given_a_merge_{name}_that_only_recommends_when_adding_then_it_is_refused", got[0] == 2 and gates.text == listed, got)
+        number = next(line for line in gates.text.split("\n") if "Merge #142?" in line).split()[1]
+        got = gates.run("revise", number, body="**So far:** #142 is ready.\n" + noise)
+        expect("given_a_merge_that_only_recommends_when_revising_then_it_is_refused", got[0] == 2 and gates.text == listed, got)
+        got = gates.run("revise", number, body="**So far:** #142 is ready.\n\n**You said:** what about the export?\n\n**New:** it is not touched.\n")
+        expect("given_a_merge_with_nothing_to_choose_when_revising_then_no_recommendation_is_asked_for", got[0] == 0, got)
+        got = gates.run("add", "Merge #142?", body="*From: wave gate*\n\n**What this is:** merging puts it on main.\n")
+        expect("given_a_merge_that_only_says_what_it_is_when_adding_then_it_is_refused", got[0] == 2 and "What this is" in got[2].split("The body, with")[0], got)
+        for heading in ("Merge duplicate customers automatically?", "Ship to EU customers in this release?", "Merge S3 before S4?"):
+            got = gates.run("add", heading, body="*From: S1 implementer (customers), PR #142*\n\n**What this is:** x.\n\n**Why it matters:** y.\n\n**Recommended: yes**, it is rare.\n")
+            expect(f"given_the_question_{heading}_when_adding_then_it_is_not_taken_for_a_merge_of_prs", got[0] == 0, got)
+        got = gates.run("add", "Accept it as is?", body=BODY + "\n- b. Something to change first: say what.\n")
+        expect("given_an_option_to_change_something_in_other_words_when_adding_then_it_is_refused", got[0] == 2 and "not a choice" in got[2], got)
+        got = gates.run("add", "Merge #143 now?", body="*From: wave gate*\n\n**Why it matters:** the freeze starts Friday.\n\n- a. Now.\n- b. After the freeze.\n\n**Recommended: b**\n")
+        expect("given_a_merge_with_a_choice_and_its_reason_when_adding_then_it_is_accepted", got[0] == 0, got)
+        got = gates.run("add", "Merge #142 now?", body=merge + choice + "\n**Recommended: b**, the freeze ends Friday.\n")
+        expect("given_a_merge_with_a_real_choice_when_adding_then_it_is_accepted", got[0] == 0, got)
         got = q.run("revise", "1", body="1. one\n\n**Recommended: a**")
         expect("given_a_numbered_list_when_revising_then_it_is_refused", got[0] == 2 and q.text == before, got)
         got = q.run("revise", "1", body="**You said:** explain more.\n\n**New:** it costs a day.\n\n**Recommended: a**")

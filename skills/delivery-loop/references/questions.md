@@ -66,9 +66,13 @@ points in the chat by the same rules.
   is refused: describe the command in words.
 
 ## The shape
-The body is everything below the heading. The script refuses one without Recommended, a new point
-without From, a follow-up without So far, numbered lines, options that are not bullets, parts not
-separated by a blank line, or a paragraph over 320 characters.
+Every line is worth reading, or the user learns to skip the panel. Leave out what they know already,
+status that only says all is well, and an option that is only "change something".
+
+The body is everything below the heading. The script refuses one without Recommended (a gate with
+nothing to choose needs none), a new point without From, a follow-up without So far, numbered
+lines, options that are not bullets, parts not separated by a blank line, or a paragraph over 320
+characters.
 ```
 ## Accept an order whose total does not match its lines?
 *From: S1 implementer (order import), PR #142*
@@ -113,9 +117,24 @@ hold or claim needed first.
 **Recommended: a**
 ```
 
-**A gate's go-ahead** says under **What this is** what a yes covers, a bullet each:
-- Requirements: every one of them, the edge cases and what is not included, however many lines that
-  takes. Where the panel shows the point, the message does not repeat them. Options: approve, or say
-  what to change.
-- Wave plan: each slice, what it does and its wave. The table and the walk stay in the message.
-- Merge: each PR and what it does.
+**A gate's go-ahead** is a yes or no: "Approve ...?", or "Merge ...?" with the PR or the wave in it.
+Options and a recommendation only when there is a real choice.
+- Requirements: under **What this is**, every one of them, the edge cases and what is not included,
+  a bullet each, however many lines that takes. Where the panel shows the point, the message does
+  not repeat them.
+- Wave plan: a bullet per slice, what it does and its wave. The table and the walk stay in the
+  message.
+- Merge: a bullet per PR with what changes for whoever uses it, then only what is special to this
+  merge, taken from the slice reports: a step by hand, an order to release in, something to check
+  or watch, a risk left in. Nothing special, nothing there. Never what a merge does, that a
+  release follows, or that CI, the critic and the bots are happy.
+```
+## Merge the two PRs of wave 1?
+*From: wave gate, wave 1*
+
+- **#142** order import: an order whose total differs from its lines is kept and flagged.
+- **#143** flagged orders: support sees the flags and clears them.
+
+**After the merge:** #142 drops the column `legacy_total`. Refresh the reporting schema by hand, or
+the nightly load fails.
+```

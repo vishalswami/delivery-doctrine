@@ -3,6 +3,15 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.13.2
+
+- The go-ahead for a merge is short: a line per PR, then only what is special to that merge, such as
+  a step by hand, an order to release in, or something to check or watch. `doctrine-question`
+  refuses one with nothing to choose that explains why merging matters or recommends it.
+- A gate with nothing to choose needs no options and no recommendation, and an option that
+  is only "change something" is refused on any point.
+- Implementers report what a merge needs by hand or after it.
+
 ## 0.13.1
 
 - `doctrine-external` runs Codex without the apps connected to your ChatGPT account (mail, chat,

@@ -101,14 +101,14 @@ line and its commits is never redone. Close-out deletes the dir.
    `references/pr-lifecycle.md`: the background waiter (`doctrine-wait-pr`), its events,
    merging, and cleanup.
 10. **Wave gate.** When every slice of the wave is at an open, critic-clean PR or parked on a
-   question, show one summary: the PRs; **Observations** (what the critics and runs showed that the
-   user should know); **Decisions needed** (the numbers of the points still open, in full without a
-   panel, and every ruling made inside the wave with its why and cost if wrong, to confirm or
-   overturn), each readable alone. It goes out as soon as the last slice reaches its PR, never
-   waiting on CI, GREEN or review bots: the user reviews in parallel. The go-ahead is a point of
-   its own and covers the PRs it lists; a parked slice, once resumed, gets its own before it
-   merges. A fix that changes behavior, or a bot finding the lead would not simply fix, waits for
-   the user. Merge, then clean up each worktree and branch (`references/pr-lifecycle.md`).
+   question, show one summary: the PRs; **Observations** (what critics and runs showed that matters
+   to the user); **Decisions needed** (the open points' numbers, in full without a panel, and every
+   ruling made in the wave with its why and cost if wrong, to confirm or overturn), each readable
+   alone. It goes out once the last slice reaches its PR, never waiting on CI, GREEN or review
+   bots. The go-ahead is its own point: a line per PR, then only what is special to this merge (a
+   step by hand, a release order). It covers the PRs it lists; a parked slice gets its own before
+   it merges. A fix that changes behavior, or a bot finding the lead would not simply fix, waits
+   for the user. Merge, then clean up each worktree and branch (`references/pr-lifecycle.md`).
 11. **Next wave** starts when every PR of this one is merged, all its slices off the new BASE.
    A slice that cannot clear its wave moves to the next (PR to draft) with its dependents,
    rebased when that wave starts; Gate 2 again only if a dependency or the plan changed. After

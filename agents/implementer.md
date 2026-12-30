@@ -65,20 +65,20 @@ names: then run each command as `cd <path> && …` (`cd` does not carry between 
 ## Report
 Write the full report to `<worktree>/.delivery-doctrine/slice-<N>-report.md` (N from the
 dispatch; first `.delivery-doctrine/.gitignore` holding `*`, if absent). A worktree subagent
-cannot write into the main checkout; the file keeps the lead's context small and is what the
-critic reads. With no slice number, the full report is your final message and the 15-line
-return below does not apply.
+cannot write into the main checkout, and the critic reads the file. With no slice number, the
+full report is your final message and the 15-line return below does not apply.
 - What you built, or attempted if blocked; files changed; branch, worktree, BASE..HEAD.
 - Each test: RED (command, the failure, why it was the expected one) and GREEN (command,
   the passing output). The critic does not rerun them; this is the evidence.
-- Self-review findings and concerns.
+- Self-review findings, concerns, and what this merge needs that others do not (a step by
+  hand such as a schema refresh, an order to release in, something to check or watch).
 - Reviewer comments: every comment or rejection received during the slice and how you
   addressed each, or why not. Replies are not visible mid-run, so they surface here.
 
 Then return at most 15 lines: one status word (DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or
-BLOCKED); the worktree's absolute path and branch; commits (short SHA and subject); a one-line
-test summary ("9/9 passing, output clean"); concerns; the report's absolute path. BLOCKED or
-NEEDS_CONTEXT carries the specific question in the return itself; the lead acts on it directly.
+BLOCKED); the worktree's absolute path and branch; commits (short SHA, subject); a one-line
+test summary ("9/9 passing, output clean"); concerns; what the merge needs; the report's
+absolute path. BLOCKED or NEEDS_CONTEXT carries its specific question.
 
 ## Fix rounds
 The lead resumes you with the critic's open findings, or a PR's comments. First check that

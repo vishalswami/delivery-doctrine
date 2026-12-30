@@ -37,9 +37,20 @@ A follow-up (`revise`) replaces the whole body, and stays short: **So far:** (on
 point is and where it stands), **You said:**, **New:** (only what is new), the options in a few
 words each, **Recommended: ...**.
 
-A gate's go-ahead is a point too. Requirements: **What this is:** holds them all, one bullet each.
-A wave plan: one bullet per slice, what it does and its wave. A merge: one bullet per PR.
-Nothing in it is numbered: letters for the options, bullets for the rest."""
+A gate's go-ahead is a point too, headed "Approve ...?" or "Merge ...?" with the PR or the wave in
+it. It is a yes or no, so it has options and a recommendation only when there is a real choice.
+Requirements: **What this is:** holds them all, one bullet each. A wave plan: one bullet per slice,
+what it does and its wave. A merge:
+
+*From: wave gate, wave 1*
+
+- **#142** order import: keeps and flags an order whose total is off.
+
+**After the merge:** only what is special to this one (a step by hand, an order to release in,
+something to check or watch), or nothing. Not what a merge does, and not that checks are green.
+
+Leave out what the user knows already: every line has to be worth reading. Nothing is
+numbered: letters for the options, bullets for the rest."""
 LONGEST = 320
 SHOW = "Write it out in this turn's last message, unless a note beside this says that the panel shows it."
 HEAD = re.compile(r"## (?:Q?(\d+) · )?(.*)")
@@ -104,7 +115,7 @@ def one_line(text, what):
     return text.strip()
 
 
-def read_body(is_new=False):
+def read_body(heading, is_new=False):
     body = sys.stdin.read().strip()
     if not body:
         fail("the body comes on standard input and is empty")
@@ -112,13 +123,13 @@ def read_body(is_new=False):
         fail("the body holds a `## ` heading, which would start another question")
     if sum(map(is_fence, body.split("\n"))) % 2:
         fail("the body leaves a code block open, which would hide the next question")
-    wrong = misshapen(body, is_new)
+    wrong = misshapen(body, heading, is_new)
     if wrong:
         fail("this call changed nothing. The body is not in shape:\n" + "".join(f"- {w}\n" for w in wrong) + f"\n{SHAPE}")
     return body
 
 
-def misshapen(body, is_new):
+def misshapen(body, heading, is_new):
     lines, fenced = [], False
     for line in body.split("\n"):
         if is_fence(line):
@@ -136,7 +147,18 @@ def misshapen(body, is_new):
         wrong.append("it does not say who asks: `*From: ...*` on a line of its own")
     if not is_new and whole is None and first(r"\*\*So far:\*\* ") is None:
         wrong.append("a follow-up starts with where the point stands: `**So far:** ...`, one line")
-    if first(r"\*\*Recommended: ") is None:
+    option = r"[-*+]\s+(\*\*)?[A-Za-z][.)](\*\*)?\s+"
+    advice, chooses = first(r"\*\*Recommended: "), first(option) is not None
+    merges = (re.match(r"(merge|ship|approve the merge|(\S+ ){1,2}to merge)\b", heading, re.I) is not None
+              and (re.search(r"#\d+|\bPRs?\b|\bpull requests?\b|\bwave\b", heading, re.I) or re.search(r"\bgate\b", whole or "", re.I)) is not None)
+    if merges and not chooses:
+        for label in ("What this is", "Why it matters", "Recommended"):
+            if first(rf"\*\*{label}:"):
+                wrong.append(f"a merge with nothing to choose has no `{label}`: a bullet per PR, then only what is special to this merge")
+    filler = first(option + r"(?i:change something|something to change)\b")
+    if filler:
+        wrong.append(f"this is not a choice, the user can always say so: {filler[:40]!r}")
+    if advice is None and (chooses or not (merges or re.match(r"Approve\b", heading))):
         wrong.append("no line starts with `**Recommended: <option>**`, the colon inside the bold")
     numbered, loose = first(r"\d+[.)]\s"), first(r"(\*\*)?[A-Za-z][.)](\*\*)?\s")
     if numbered:
@@ -160,7 +182,8 @@ def misshapen(body, is_new):
 
 def change(args, free, entries, closed):
     if args.command == "add":
-        heading, body = one_line(args.heading, "the heading"), read_body(is_new=True)
+        heading = one_line(args.heading, "the heading")
+        body = read_body(heading, is_new=True)
         entries.append([free, heading, body])
         return free + 1, closed, f"{free} added. Next free: {free + 1}. {SHOW}"
     if args.command == "clear":
@@ -169,12 +192,14 @@ def change(args, free, entries, closed):
     settled = next((line for line in closed if line.startswith(f"- {args.number} · ")), None)
     if entry is None and settled and args.command == "revise":
         heading = settled.split(" · ", 1)[1].split(" -> ", 1)[0]
-        entries.append([args.number, one_line(args.heading, "the heading") if args.heading else heading, read_body()])
+        heading = one_line(args.heading, "the heading") if args.heading else heading
+        entries.append([args.number, heading, read_body(heading)])
         return free, [line for line in closed if line != settled], f"{args.number} reopened. Next free: {free}. {SHOW}"
     if entry is None:
         fail(f"{args.number} is not open; open: {', '.join(f'{e[0]}' for e in entries) or 'none'}")
     if args.command == "revise":
-        entry[1:] = [one_line(args.heading, "the heading") if args.heading else entry[1], read_body()]
+        heading = one_line(args.heading, "the heading") if args.heading else entry[1]
+        entry[1:] = [heading, read_body(heading)]
         return free, closed, f"{args.number} revised. Next free: {free}. {SHOW}"
     answer = one_line(args.answer, "the answer")
     entries.remove(entry)

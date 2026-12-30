@@ -45,7 +45,7 @@ try:
         if again:
             contexts.append("The user's message names a settled point by its number:\n" + "\n".join(again) +
                             "\nUnless that number plainly means something else, they are taking the point up again: `doctrine-question "
-                            "revise <number>` with **So far:**, **You said:**, **New:** and **Recommended: ...**, also when you research it first, and never a new "
+                            "revise <number>` with **So far:**, **You said:**, **New:** and, where there is a choice, **Recommended: ...**, also when you research it first, and never a new "
                             "number for it. It stays open until they settle it.")
         if items:
             limit = LIMIT - len("\n".join(again).encode())
