@@ -1,9 +1,9 @@
 ---
 name: thin-slice-planner
-description: Use after requirements are locked to turn a spec and acceptance tests
-  into thin vertical slices grouped into waves of parallel PRs, walking-skeleton-first,
-  with as few waves as possible. Owns the wave-plan gate before any code. Pairs with
-  grill-fast (input) and the per-wave loop (output).
+description: Use after requirements are locked to turn a spec and acceptance tests into thin
+  vertical slices grouped into waves of parallel PRs, walking-skeleton-first, with as few waves as
+  possible. Owns the wave-plan gate. Pairs with grill-fast (input) and the per-wave loop (output).
+allowed-tools: Bash(doctrine-question *)
 ---
 
 # Thin-Slice Planner

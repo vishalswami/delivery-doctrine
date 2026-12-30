@@ -5,6 +5,7 @@ description: Brownfield grilling session — challenges your plan against the ex
   (CONTEXT.md, ADRs) inline as decisions crystallise. Use to stress-test a plan against
   a project's language, code, and documented decisions. For greenfield work use
   grill-fast instead.
+allowed-tools: Bash(doctrine-question *)
 ---
 
 <!-- Adapted from mattpocock/skills (MIT); modified for delivery-doctrine. See THIRD_PARTY_NOTICES.md. -->
@@ -13,7 +14,7 @@ description: Brownfield grilling session — challenges your plan against the ex
 
 Interview me relentlessly about every aspect of this plan until we reach a shared understanding. Walk down each branch of the design tree, resolving dependencies between decisions one-by-one. For each question, provide your recommended answer.
 
-Ask the questions one at a time, waiting for feedback on each question before continuing.
+Ask the questions one at a time, waiting for feedback on each question before continuing. Each gets a plain number (7) from `doctrine-question`, kept through every follow-up; the settled points are consolidated before Gate 1 (`delivery-doctrine:delivery-loop`, references/questions.md).
 
 If a question can be answered by exploring the codebase, explore the codebase instead of asking. Two or three reads you do yourself; anything more goes to one subagent, dispatched with `model` for its task kind (retrieval to find and read, analysis when it must judge), asked for the conclusion with file:line references, not the files (with `analysis` set to a non-Claude model, `delivery-doctrine:external-models` splits it). Your context is for the grill.
 

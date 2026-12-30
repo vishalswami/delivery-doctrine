@@ -117,8 +117,8 @@ the main session.
 |---|---|
 | Doctrine | Injects the method at session start, plus your profiles (below) |
 | Guard | Blocks destructive commands (`rm -rf`, `sudo`, force-push, `git reset --hard`, …), wide local test runs, and waits (sleep-poll loops, `doctrine-wait-pr`, `doctrine-wait-run`, `gh` watchers) except in a main-session background command. It matches the raw command, so a commit message that merely mentions one is refused too; write the message to a file and use `git commit -F <file>`. Can be relaxed or turned off (see Switches) |
-| Open questions | Questions asked while other work runs are kept in a file until you answer, each saying who raised it, what it is, why it matters and the options, one per session: a new session starts with none. While it holds any, each message and subagent report hands them back to the agent, so its reply ends with them in full instead of leaving them further up the screen |
-| Questions panel | Shows those questions beside the conversation in fullscreen rendering (`/tui fullscreen`), or one line each above the prompt otherwise, until you reply. `/questions` moves the keyboard into it: ↑ ↓ scroll, 1–8 jump, x closes, Esc returns. Needs Claude Code 2.1.337 or later |
+| Open questions | Every point that needs you gets a number that it keeps through replies, research and follow-ups until it is settled; answer by number ("1 yes 2 explain more"). Answering a settled number opens that point again under the same number. It is asked as soon as it comes up, saying who raised it, what it is, why it matters and the options. The panel shows it in full and the reply ends with the open numbers, `Open: 7, 8`; without a panel, or when you wrote from another device, the reply shows a new point in full, and "show 7" brings one back. One queue per session: a new session, or `/clear`, starts at 1 |
+| Questions panel | Shows the queue and each point beside the conversation in fullscreen rendering (`/tui fullscreen`), or one line each above the prompt otherwise. Once numbering has started, the line above the prompt names the next free number, for a point of your own ("12 why ..."). `/questions` or [one key](#one-key-for-the-questions-panel) moves the keyboard into it: ↑ ↓ scroll, a number jumps to that point (its last digit from 10 on), x closes, Esc returns. Needs Claude Code 2.1.337 or later |
 | Skill check | Before acting on each message, the agent writes a one-line YES/NO for the skills that could apply and loads every YES; candidates follow the repository's language. A written decision makes skill loading reliable where a plain reminder does not |
 | Anchor | Past 150k tokens of context, restates the core rules next to each message, where a long context still attends to them |
 | Keep-awake | macOS: stops the machine idle-sleeping while a session runs |
@@ -128,6 +128,7 @@ the main session.
 | Command | What it does |
 |---|---|
 | `build-scratch` | Prints the orchestrating session's git-ignored scratch folder; with `--questions`, the file that holds the session's open questions to you |
+| `doctrine-question` | Keeps the session's questions to you and their numbers: `add`, `revise`, `close`, `clear`, `end` |
 | `review-package` | Writes a slice's commits and diff to one file for the critic |
 | `doctrine-external` | Sends work to a non-Claude model and prints its answer. `review` gives a slice's package, slice file and report to the model with the critic's instructions; `plan` gives it the problem statement and a spec folder (spec docs, slices.md, slice files) with the plan-critic's instructions; `ask` gives it a question and the facts a Claude retrieval subagent gathered. The provider comes from the id: `openrouter/` and `openai/` (keys `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, per token), `codex/` (your Codex login, read-only `codex exec`; `ask --mcp server:tool,tool` lets it call those MCP tools from your Codex config). Exits 2 on a bad argument, unreadable file or prompt over `--max-bytes` (1 MB), 3 without a key or codex, 4 on an API or codex error, 5 on timeout, 6 on an empty answer; an answer cut at the model's output limit is marked TRUNCATED |
 | `doctrine-wait-pr` | Waits in the background on one or more pull requests and exits on the first event: a failed check (a cancelled run counts only when the commit is not green and no other run of that check finished or is still going), conflict, merge, close, removal from the merge queue, auto-merge turned off, new review activity once quiet, all green, or no checks at all. `--skip-green` leaves out PRs already green, for a restart. Polls `gh` every 30 s, so the session spends no tokens while waiting |
@@ -233,7 +234,7 @@ while keeping edits gated, in `~/.claude/settings.json`:
 {
   "permissions": {
     "allow": ["Read", "Grep", "Glob", "Task", "TodoWrite", "WebFetch", "WebSearch",
-              "Bash(build-scratch *)", "Bash(review-package *)",
+              "Bash(build-scratch *)", "Bash(doctrine-question *)", "Bash(review-package *)",
               "Bash(doctrine-wait-pr *)", "Bash(doctrine-wait-run *)",
               "Bash(doctrine-external *)"],
     "ask": ["Edit", "Write", "MultiEdit", "NotebookEdit"]
@@ -246,17 +247,20 @@ blocklist as a brake. Do that only if you accept the risk.
 
 ### One key for the questions panel
 
-To open the panel and move into it with Ctrl+Q, and back with Ctrl+Q, in
+To switch between the prompt and the panel with Ctrl+Q, also over a half-typed message, in
 `~/.claude/keybindings.json`:
 
 ```json
 {
   "bindings": [
-    { "context": "Chat", "bindings": { "ctrl+q": "command:questions" } },
+    { "context": "Chat", "bindings": { "ctrl+q": "abovePrompt:focus" } },
+    { "context": "AbovePrompt", "bindings": { "ctrl+q": "abovePrompt:leave" } },
     { "context": "Pane", "bindings": { "ctrl+q": "abovePrompt:leave" } }
   ]
 }
 ```
+
+With the panel closed and points open, Ctrl+Q then `o` opens it from the lines above the prompt.
 
 ## Verify and update
 
@@ -340,7 +344,9 @@ when a person has read and stands behind every line.
    through a fake `gh`.
 7. If you touch `bin/doctrine-external`, run `python3 -I tests/external.py`. It answers
    through a local fake of the chat APIs and a fake `codex`. If you touch
-   `hooks/open-questions.sh` or `bin/build-scratch`, run `python3 -I tests/questions.py`.
+   `hooks/open-questions.sh` or `bin/build-scratch`, run `python3 -I tests/questions.py`; for
+   `bin/doctrine-question`, `python3 -I tests/question.py`; for `hooks/questions-panel.tsx`,
+   `claude plugin test .`.
 8. If you touch `doctrine/DOCTRINE.md` or `hooks/inject-doctrine.sh`, run
    `python3 -I tests/inject.py`. Claude Code keeps a hook's output only up to about 10 KB and
    replaces a longer one with a 2 KB preview, so each injected part must stay under 9,000 bytes.

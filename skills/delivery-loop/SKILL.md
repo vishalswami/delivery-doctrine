@@ -4,7 +4,7 @@ description: Use after Gate 2 to run the per-wave loop, and for commits and PRs 
   Commit modes, the build scratch dir and ledger, implementer dispatch into worktrees, report
   handling, review packages and the critic, the fix loop, push and PR, the wave gate, merge
   and cleanup, and inline mode.
-allowed-tools: Bash(build-scratch *) Bash(review-package *) Bash(doctrine-wait-pr *) Bash(doctrine-wait-run *)
+allowed-tools: Bash(build-scratch *) Bash(doctrine-question *) Bash(review-package *) Bash(doctrine-wait-pr *) Bash(doctrine-wait-run *)
 ---
 
 # Delivery Loop
@@ -16,16 +16,16 @@ No planned stop inside a wave. The wave gate waits only on the user. Between ste
 says one short line (presented sessions: `delivery-doctrine:narration-cue-map`).
 
 ## Questions for the user
-- **Before a wave starts**, a question that blocks it is asked at once: nothing else runs.
-- **Inside a wave**, a slice only the user can unblock is parked (ledger: `S3 question:` and
-  its agent id) and the others go on. The lead asks once no implementer, critic or research
-  subagent is out and no wait runs but `doctrine-wait-pr` on the wave's PRs: every held
-  question in one message, which is the wave gate summary (step 10) once the rest is at PR.
-  Each answer resumes its parked agent (SendMessage). What the lead can rule on is a ruling.
-- **Asked is not seen**: each notification pushes a question up the screen. One asked while
-  anything runs goes in the file `build-scratch --questions` prints, in the shape of
-  `references/questions.md` (read it before the first). Every turn ends with all of them; an
-  answered or set-aside one leaves first thing. A gate is one too; its go-ahead answers no other.
+- **Asked at once.** What only the user can decide goes to them in the turn it comes up, before
+  a wave or inside one, never held for the other slices. The slice that needs it is parked
+  (ledger: `S3 question 7:` and its agent id) and the others go on; one that blocks the whole
+  wave is asked before anything is dispatched. The answer resumes the parked agent at once
+  (SendMessage), whatever else runs. What the lead can rule on is a ruling: made, recorded and
+  listed in the wave gate summary, not asked.
+- **One number per point**: every point for the user, a gate's go-ahead included, goes through
+  `doctrine-question` (read `references/questions.md` before the first), which gives it a number
+  it keeps, reopened or not. The panel shows it in full, or the message does where
+  there is none; the message ends `Open: 7, 8`. A go-ahead answers no other point.
 
 ## Commit modes (picked with the gear at Gate 0)
 **Solo** (local repo, no remote; the default without a shared repo) or **team** (a branch and
@@ -43,7 +43,7 @@ records, never in a later turn.
 S3 dispatched: BASE 1a2b3c4, opus, agent <id>
 S3 DONE: <worktree>, <branch>, 1a2b3c4..5d6e7f8 · S3 review 1: With fixes, open: <one-liners>
 S3 PR: <url> · S3 minor: <one-liner> · S3 ruling: <decision> — <why> — <cost if wrong>
-S3 question: <question> — <options> — <recommendation> — agent <id>
+S3 question 7: <question> — <recommendation> — agent <id> · S3 answer 7: <answer>, resumed
 wave 1 waiting: <PRs>, task <id> · wave 1 merged: <PRs>
 ```
 Once context is compacted, the ledger and `git log` outrank recollection: a slice with a DONE
@@ -102,9 +102,9 @@ line and its commits is never redone. Close-out deletes the dir.
    merging, and cleanup.
 10. **Wave gate.** When every slice of the wave is at an open, critic-clean PR or parked on a
    question, show one summary: the PRs; **Observations** (what the critics and runs showed
-   that the user should know); **Decisions needed** (every held question, and every ruling
-   made inside the wave with its why and cost if wrong, to confirm or overturn), each readable
-   alone. It goes out as soon as the last slice reaches its PR, never waiting on CI, GREEN or
+   that the user should know); **Decisions needed** (the numbers of the points still open, in full without a panel, and
+   every ruling made inside the wave with its why and cost if wrong, to confirm or overturn),
+   each readable alone. It goes out as soon as the last slice reaches its PR, never waiting on CI, GREEN or
    review bots: the user reviews in parallel. A fix that changes behavior, or a bot finding the lead
    would not simply fix, waits for the user before its merge. The go-ahead covers the PRs
    shown; a parked slice, once resumed, shows its own PR for a go-ahead before it merges. Merge,

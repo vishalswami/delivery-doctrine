@@ -4,6 +4,7 @@ description: Use for a greenfield, timeboxed requirements grill. Locks requireme
   and acceptance tests fast through batched questions (no codebase or glossary
   cross-reference), then hands off to thin-slice-planner. For brownfield
   exploration use grill-brownfield instead.
+allowed-tools: Bash(doctrine-question *)
 ---
 
 # Grill (fast / greenfield)
@@ -37,7 +38,9 @@ Keep their sketch to ~60 seconds — the point is their commitment and design ow
 Interrogate the human's hypothesis against the problem statement:
 1. **Batch the requirements questions.** One grouped set covering scope,
    inputs/outputs, core behaviors, error and edge cases, and explicit non-goals.
-   Give a recommended answer for each. This is the only place questions group.
+   Give a recommended answer for each, and a plain number from `doctrine-question`, kept through
+   every follow-up; the settled ones are consolidated before Gate 1
+   (`delivery-doctrine:delivery-loop`, references/questions.md). Only here do questions group.
    For every "must (not) be X" rule, probe the whole range, not the single point
    named: is zero allowed, are negatives, is there an upper bound, is the boundary
    inclusive? "Price must not be 0" rarely means negatives are fine — record the

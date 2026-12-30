@@ -10,7 +10,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRATCH = os.path.join(ROOT, "bin", "build-scratch")
 HOOK = os.path.join(ROOT, "hooks", "open-questions.sh")
-QUESTION = "## Merge order\nS3 before S4? Options: a, b. Recommended: a.\n"
+QUEUE = "Next free: 9\n\n## 7 · Merge S3 first?\nlong detail\n```\n## not one\n```\n\n## 8 · Ship?\nmore\n\n## Closed\n- 6 · Old? -> yes\n"
 
 
 def git(where, *args):
@@ -25,8 +25,8 @@ def path_for(where, session="s1", args=("--questions",)):
     return subprocess.run([SCRATCH, *args], cwd=where, env=env, capture_output=True, text=True)
 
 
-def hook(where, session="s1", **env):
-    done = subprocess.run(["bash", HOOK], input=json.dumps({"session_id": session, "cwd": where}), capture_output=True,
+def hook(where, session="s1", prompt="hello", **env):
+    done = subprocess.run(["bash", HOOK], input=json.dumps({"session_id": session, "cwd": where, "prompt": prompt}), capture_output=True,
                           text=True, env={**os.environ, **env})
     out = done.stdout.strip()
     hook.size = len(done.stdout.encode())
@@ -69,11 +69,29 @@ def main():
         got = hook(repo)
         expect("given_an_empty_file_when_a_message_arrives_then_nothing_is_added", got == (0, ""), got)
         with open(want, "w") as f:
-            f.write(QUESTION)
+            f.write(QUEUE)
         for name, where in (("repo", repo), ("worktree", tree)):
             code, text = hook(where)
-            expect(f"given_an_open_question_when_a_message_arrives_in_the_{name}_then_it_is_added_whole",
-                   code == 0 and QUESTION.strip() in text and want in text, text)
+            expect(f"given_an_open_question_when_a_message_arrives_in_the_{name}_then_one_line_each_and_the_next_number_are_added",
+                   code == 0 and "- 7 · Merge S3 first?\n- 8 · Ship?\n" in text and "Next free: 9" in text and want in text
+                   and not any(s in text for s in ("long detail", "not one", "Old?")), text)
+        for name, prompt in (("first", "6 yes but also a cloud way"), ("on_a_later_line", "7 fine\n6 research this"), ("after_dots", "7 fine ... 6 but why"), ("after_a_full_stop", "7 fine. 6 but why"), ("after_a_comma", "7 fine, 6 but why"), ("with_a_comma", "6, yes but"), ("with_a_q", "Q6 yes but"), ("with_a_hash", "#6 yes but"), ("in_brackets", "(6) yes but")):
+            code, text = hook(repo, prompt=prompt)
+            expect(f"given_a_settled_number_{name}_when_the_user_replies_then_its_answer_and_how_to_reopen_it_are_added",
+                   "- 6 · Old? -> yes" in text and "revise" in text, text)
+        for name, prompt in (("no_number", "yes but why"), ("a_number_inside_a_sentence", "7 takes 6 days"), ("a_count", "6,400 rows"), ("a_decimal", "6.5 seconds is slow"), ("a_time", "6:30 works"), ("an_address", "6.0.0.1 refuses"), ("a_subagent_report", "<task-notification>\n6 done")):
+            code, text = hook(repo, prompt=prompt)
+            expect(f"given_{name}_when_a_message_arrives_then_no_settled_point_is_added", "Old?" not in text and "7 · Merge" in text, text)
+        with open(want, "w") as f:
+            f.write("Next free: 9\n\n## Closed\n- 8 · Ship? -> yes\n")
+        got = hook(repo)
+        expect("given_only_closed_questions_when_a_message_arrives_then_nothing_is_added", got == (0, ""), got)
+        code, text = hook(repo, prompt="8 yes but not today")
+        expect("given_only_closed_questions_when_the_user_replies_to_one_then_it_is_added", "- 8 · Ship? -> yes" in text and "revise" in text, text)
+        with open(want, "w") as f:
+            f.write("## Merge order\nold shape\n")
+        code, text = hook(repo)
+        expect("given_an_older_file_without_numbers_when_a_message_arrives_then_its_heading_is_added", "- Merge order\n" in text, text)
         got = hook(repo, session="s2")
         expect("given_another_sessions_question_when_a_message_arrives_then_nothing_is_added", got == (0, ""), got)
         got = hook(repo, DOCTRINE_QUESTIONS="0")
@@ -81,10 +99,15 @@ def main():
         got = hook(repo, session="../questions-s1")
         expect("given_a_session_id_that_is_a_path_when_a_message_arrives_then_nothing_is_added", got == (0, ""), got)
         with open(want, "w") as f:
-            f.write("é" * 20000)
+            f.write("".join(f"## {n} · {'é' * 200}\nbody\n" for n in range(1, 60)))
         code, text = hook(repo)
         expect("given_a_very_long_file_when_a_message_arrives_then_the_text_stays_under_the_hook_cap",
                0 < hook.size < 9000 and want in text, hook.size)
+        with open(want, "a") as f:
+            f.write("\n## Closed\n" + "".join(f"- {n} · {'問' * 200} -> {'答' * 300}\n" for n in range(90, 96)))
+        code, text = hook(repo, prompt="\n".join(f"{n} yes but" for n in range(90, 96)))
+        expect("given_a_very_long_file_when_the_user_names_settled_points_then_the_text_stays_under_the_hook_cap",
+               0 < hook.size < 9000 and "- 90 · " in text and "Open: 7, 8" in text, hook.size)
         got = hook(plain)
         expect("given_no_repository_when_a_message_arrives_then_nothing_is_added", got == (0, ""), got)
         os.makedirs(os.path.join(repo, ".delivery-doctrine", "2026-spec"))

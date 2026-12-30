@@ -3,6 +3,34 @@
 What changed for users in each release. Update with `claude plugin marketplace update
 delivery-doctrine` then `claude plugin update delivery-doctrine`, and restart your sessions.
 
+## 0.13.0
+
+- Every point that needs you has a number that it keeps through replies, research and follow-ups
+  until it is settled. Numbers are never reused in a session. Answer by number:
+  "1 yes 2 explain more".
+- A question inside a wave is asked as soon as it comes up, while the other slices go on, and
+  your answer resumes its slice at once. It no longer waits for the wave to go quiet.
+- `doctrine-question` keeps the queue: `add`, `revise`, `close`, `clear`, `end`.
+- Answering a settled number ("2 yes but ...") opens that point again under its number.
+- The panel shows a point in full and the reply only ends with the open numbers, `Open: 7, 8`.
+  Without the panel, or when you wrote from another device, a new point shows in full in the
+  reply. "Show 7" brings one back.
+- Every point has the same layout: who asks, what it is, why it matters, options as bullets and a
+  recommendation, in short paragraphs. `doctrine-question` refuses any other.
+- Research you ask for on a point comes back on that point, as a summary with the file that holds
+  it.
+- Questions no longer appear between the steps of a running turn, only in the panel and the reply.
+- The panel's list is the live queue, with the next free number for a point of your own, and stays
+  visible while your reply is being read. A point's number jumps to it. The lines above the prompt
+  have an `open` button.
+- The line above the prompt always names the next free number once numbering has started.
+- The README's Ctrl+Q setup switches between prompt and panel over a half-typed message, and
+  leaves nothing in the conversation.
+- Grill questions and gate go-aheads use the same numbers; a grill's settled points are
+  consolidated into the requirements before Gate 1.
+- Close-out settles its feature's open points and clears the settled ones; the numbering goes on
+  until you say the session is over for good.
+
 ## 0.12.0
 
 - Open questions show in a panel beside the conversation in fullscreen rendering

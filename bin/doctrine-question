@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Keep the session's questions to the user under stable numbers.
+
+usage: doctrine-question add HEADING < body              a new question; prints its number
+       doctrine-question revise N [--heading H] < body  a follow-up under the same number;
+                                                        on a closed one, opens it again
+       doctrine-question close N ANSWER                 the user answered it: one line under Closed
+       doctrine-question clear                           close-out: drops Closed, keeps the numbering
+       doctrine-question end                             the session is over for good: deletes the file
+
+The file is the one `build-scratch --questions` prints. A number is never used twice in a session.
+Exit 2, with nothing changed, on a number that is not open, an empty body or answer, a body that is
+not in the shape below, or an `end` while questions are open.
+
+"""
+import argparse
+import fcntl
+import os
+import re
+import subprocess
+import sys
+
+SHAPE = """The body, with a blank line between its parts and no paragraph over 320 characters:
+
+*From: S1 implementer (order import), PR #142*
+
+**What this is:** one or two short sentences, with an example.
+
+**Why it matters:** what happens today, and how often.
+
+- **a.** The first option, and what it costs.
+- **b.** The second option, and what it costs.
+
+**Recommended: a**, and the reason.
+
+A follow-up (`revise`) has **You said:** and **New since then:** in place of the first three parts.
+Nothing in it is numbered: letters for the options, bullets for the rest."""
+LONGEST = 320
+SHOW = "Write it out in this turn's last message, unless a note beside this says that the panel shows it."
+HEAD = re.compile(r"## (?:Q?(\d+) · )?(.*)")
+CLOSED = "## Closed"
+
+
+def fail(reason):
+    print(f"doctrine-question: {reason}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def is_fence(line):
+    return re.match(r"\s*(```|~~~)", line) is not None
+
+
+def headings(lines):
+    fenced = False
+    for i, line in enumerate(lines):
+        if is_fence(line):
+            fenced = not fenced
+        elif not fenced and line.startswith("## "):
+            yield i
+
+
+def parse(text):
+    lines = text.split("\n")
+    marks = list(headings(lines)) + [len(lines)]
+    stated = re.match(r"Next free: Q?(\d+)", text)
+    entries, closed = [], []
+    for start, end in zip(marks, marks[1:]):
+        body = "\n".join(lines[start + 1:end]).strip()
+        if lines[start].strip() == CLOSED:
+            closed = [re.sub(r"^- Q(\d+) ·", r"- \1 ·", line) for line in body.split("\n") if line.strip()]
+        else:
+            number, heading = HEAD.match(lines[start]).groups()
+            entries.append([int(number) if number else None, heading.strip(), body])
+    used = [e[0] for e in entries if e[0]] + [int(n) for line in closed for n in re.findall(r"^- Q?(\d+) · ", line)]
+    free = max([int(stated.group(1)) if stated else 1] + [n + 1 for n in used])
+    for entry in entries:
+        if entry[0] is None:
+            entry[0], free = free, free + 1
+    return free, entries, closed
+
+
+def render(free, entries, closed):
+    parts = [f"Next free: {free}"] + [f"## {n} · {heading}\n{body}" for n, heading, body in entries]
+    if closed:
+        parts.append(CLOSED + "\n" + "\n".join(closed))
+    return "\n\n".join(parts) + "\n"
+
+
+def number(text):
+    found = re.fullmatch(r"[Qq]?(\d+)", text)
+    if not found or int(found.group(1)) == 0:
+        raise argparse.ArgumentTypeError(f"not a question number: {text}")
+    return int(found.group(1))
+
+
+def one_line(text, what):
+    if not text.strip() or "\n" in text.strip():
+        fail(f"{what} must be one line of text")
+    return text.strip()
+
+
+def read_body(is_new=False):
+    body = sys.stdin.read().strip()
+    if not body:
+        fail("the body comes on standard input and is empty")
+    if any(True for _ in headings(body.split("\n"))):
+        fail("the body holds a `## ` heading, which would start another question")
+    if sum(map(is_fence, body.split("\n"))) % 2:
+        fail("the body leaves a code block open, which would hide the next question")
+    wrong = misshapen(body, is_new)
+    if wrong:
+        fail("this call changed nothing. The body is not in shape:\n" + "".join(f"- {w}\n" for w in wrong) + f"\n{SHAPE}")
+    return body
+
+
+def misshapen(body, is_new):
+    lines, fenced = [], False
+    for line in body.split("\n"):
+        if is_fence(line):
+            fenced = not fenced
+            lines.append("")
+        else:
+            lines.append("" if fenced else line.strip())
+
+    def first(pattern):
+        return next((line for line in lines if re.match(pattern, line)), None)
+
+    wrong = []
+    if is_new and first(r"\*From: .+\*$") is None:
+        wrong.append("it does not say who asks: `*From: ...*` on a line of its own")
+    if first(r"\*\*Recommended: ") is None:
+        wrong.append("no line starts with `**Recommended: <option>**`, the colon inside the bold")
+    numbered, loose = first(r"\d+[.)]\s"), first(r"(\*\*)?[A-Za-z][.)](\*\*)?\s")
+    if numbered:
+        wrong.append(f"a number means a point, so no line starts with one: {numbered[:40]!r}")
+    if loose:
+        wrong.append(f"an option is a bullet: {loose[:40]!r}")
+    part = r"\*From: |\*\*[^*]+:\*\*|\*\*Recommended: "
+    close = next((line for above, line in zip(lines, lines[1:])
+                  if line and above and (re.match(part, line) or above.startswith("*From: "))), None)
+    if close:
+        wrong.append(f"a part needs a blank line above it: {close[:40]!r}")
+    size = 0
+    for line in lines:
+        length = len(re.sub(r"(https?://|~?/)\S+", "", line))
+        size = 0 if line.startswith("|") else length if not line or re.match(r"[-*+]\s", line) else size + length + 1
+        if size > LONGEST:
+            wrong.append(f"a paragraph is over {LONGEST} characters: it ends {line[-40:]!r}")
+            break
+    return wrong
+
+
+def change(args, free, entries, closed):
+    if args.command == "add":
+        heading, body = one_line(args.heading, "the heading"), read_body(is_new=True)
+        entries.append([free, heading, body])
+        return free + 1, closed, f"{free} added. Next free: {free + 1}. {SHOW}"
+    if args.command == "clear":
+        return free, [], f"Closed questions cleared, {len(entries)} still open. Next free: {free}"
+    entry = next((e for e in entries if e[0] == args.number), None)
+    settled = next((line for line in closed if line.startswith(f"- {args.number} · ")), None)
+    if entry is None and settled and args.command == "revise":
+        heading = settled.split(" · ", 1)[1].split(" -> ", 1)[0]
+        entries.append([args.number, one_line(args.heading, "the heading") if args.heading else heading, read_body()])
+        return free, [line for line in closed if line != settled], f"{args.number} reopened. Next free: {free}. {SHOW}"
+    if entry is None:
+        fail(f"{args.number} is not open; open: {', '.join(f'{e[0]}' for e in entries) or 'none'}")
+    if args.command == "revise":
+        entry[1:] = [one_line(args.heading, "the heading") if args.heading else entry[1], read_body()]
+        return free, closed, f"{args.number} revised. Next free: {free}. {SHOW}"
+    answer = one_line(args.answer, "the answer")
+    entries.remove(entry)
+    return free, closed + [f"- {entry[0]} · {entry[1]} -> {answer}"], f"{args.number} closed. Next free: {free}"
+
+
+def main():
+    p = argparse.ArgumentParser(prog="doctrine-question", description=f"{__doc__}{SHAPE}",
+                                formatter_class=argparse.RawDescriptionHelpFormatter, usage=argparse.SUPPRESS)
+    sub = p.add_subparsers(dest="command", required=True)
+    add = sub.add_parser("add")
+    add.add_argument("heading")
+    revise = sub.add_parser("revise")
+    revise.add_argument("number", type=number)
+    revise.add_argument("--heading")
+    close = sub.add_parser("close")
+    close.add_argument("number", type=number)
+    close.add_argument("answer")
+    sub.add_parser("clear")
+    sub.add_parser("end")
+    argv = sys.argv[1:]
+    if argv[:1] == ["close"] and len(argv) == 3 and argv[2].startswith("-"):
+        argv.insert(2, "--")
+    args = p.parse_args(argv)
+
+    scratch = os.path.join(os.path.dirname(os.path.realpath(__file__)), "build-scratch")
+    found = subprocess.run([scratch, "--questions"], capture_output=True, text=True)
+    if found.returncode:
+        fail(found.stderr.strip())
+    path = found.stdout.strip()
+    lock = os.open(os.path.dirname(path), os.O_RDONLY)
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except FileNotFoundError:
+            text = ""
+            if args.command == "clear":
+                print("No questions were asked; nothing to clear")
+                return
+        free, entries, closed = parse(text)
+        if args.command == "end":
+            if entries:
+                fail(f"still open: {', '.join(f'{e[0]}' for e in entries)}")
+            if os.path.exists(path):
+                os.remove(path)
+            print("Questions file deleted; numbering starts again at 1")
+            return
+        free, closed, said = change(args, free, entries, closed)
+        with open(path + ".new", "w", encoding="utf-8") as f:
+            f.write(render(free, entries, closed))
+        os.replace(path + ".new", path)
+        print(said)
+    finally:
+        os.close(lock)
+
+
+if __name__ == "__main__":
+    main()

@@ -7,6 +7,7 @@ description: Use when the user says a full-gear feature is live. Folds the slice
   gives each concept one source, records a concept whose design still spans specs as
   deferred work, lists the feature in the touched contexts' context files, and keeps every
   file it changes short. One docs PR that opens with what needs the user.
+allowed-tools: Bash(doctrine-question *)
 ---
 
 # Close-out
@@ -42,7 +43,10 @@ everywhere the repository states it.
    and point each at the doc that now holds the fact. Other files in the folder (grill
    logs, research) stay. Remove the build's git-ignored scratch dir too (ledger, review
    packages): `rm -r` the path that `build-scratch <spec-folder>` prints, then
-   `git worktree prune`.
+   `git worktree prune`. First settle this feature's points still open in the session's
+   queue: each is answered or, on the user's word, goes to deferred.md and is closed as
+   deferred. Then `doctrine-question clear` drops the settled points (a grill still running is
+   consolidated first); other open points and the numbering stay.
 4. **Fact-check, deduplicate, tighten.** Check every claim in the three docs against the
    merged code and the PRs, and the Status line against the release state; correct each to
    what is true. Say each fact once, in the doc it belongs to; replace repeats with a pointer

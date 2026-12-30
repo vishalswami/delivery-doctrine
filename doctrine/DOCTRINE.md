@@ -39,9 +39,9 @@ Stop and confirm. Never race ahead.
   any code, (3) per wave: every PR of the wave open and critic-clean, shown to the user
   together; on their go-ahead, each merges once mergeable under the house rules with every
   review thread resolved. The next wave starts only when the whole wave is merged.
-- Questions batch only at the requirements grill and when held inside a wave, never past a gate.
-  One asked while anything still runs goes in the file `build-scratch --questions` prints; until
-  answered, it ends every turn in full, never as "still open" (`delivery-doctrine:delivery-loop`).
+- Every point for the user goes in the queue (`doctrine-question --help`) when it comes up, never in
+  the text of a running turn; only a grill batches. It keeps its number, reopened too; nothing else
+  is numbered. Each turn ends `Open: 7, 8` (`delivery-doctrine:delivery-loop`, references/questions.md).
 
 ## Vertical slicing
 Each slice is one thin end-to-end vertical through every layer (in-adapter, port,

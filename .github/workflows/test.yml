@@ -22,6 +22,7 @@ jobs:
       - run: python3 -I tests/wait_run.py
       - run: python3 -I tests/external.py
       - run: python3 -I tests/inject.py
+      - run: python3 -I tests/question.py
       - run: python3 -I tests/questions.py
 
   panel:
